@@ -1,0 +1,328 @@
+"use strict";
+// innerHTML is used as a template renderer; every value derived from tracker
+// files passes through esc() below, and the only raw interpolations are code
+// constants (icons, state labels). No unsanitised string reaches innerHTML.
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+// markdown-lite for tracker text: escape FIRST, then render only **bold** and `code`
+const fmt = s => esc(s).replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/`([^`]+)`/g, "<code>$1</code>");
+const MARK = {done:"[x]", wip:"[~]", open:"[ ]", blocked:"[-]"};
+const LABEL = {done:"done", wip:"in progress", open:"open", blocked:"blocked"};
+const KEYS = ["done","wip","open","blocked"];
+const state = {projects:[], query:"", filter:"all", slug:null};
+
+const artIcoSvg = {
+  html: '<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.5 4.5-3 3.5 3 3.5M10.5 4.5l3 3.5-3 3.5"/></svg>',
+  pdf: '<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 1.5h5.5L13 5v9.5H4z"/><path d="M9.5 1.5V5H13M6 8.5h4M6 11h4"/></svg>',
+  img: '<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><circle cx="5.5" cy="6" r="1.2"/><path d="m2.5 12 3.5-3.5 2.5 2.5 2.5-2.5 2.5 2.5"/></svg>',
+  text: '<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4h11M2.5 7h11M2.5 10h7M2.5 13h5"/></svg>',
+  download: '<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v7M5 7l3 3 3-3M2.5 12.5v1a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-1"/></svg>',
+  copy: '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="9" height="9" rx="1.5"/><path d="M10.5 3.5v-1a1 1 0 0 0-1-1h-7a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h1"/></svg>',
+  check: '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2.5 8.5 3.5 3.5 7.5-8"/></svg>'
+};
+const copyText = t => { // navigator.clipboard needs a secure context; the tailnet serves plain http
+  if(navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(t);
+  const ta = document.createElement("textarea");
+  ta.value = t;
+  ta.style.position = "fixed";
+  ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.select();
+  try{ document.execCommand("copy"); } finally { ta.remove(); }
+  return Promise.resolve();
+};
+let railOpen = (() => { try { return localStorage.getItem("tracker.rail") !== "0" } catch(e) { return true } })();
+const lsSet = (k, v) => { try { localStorage.setItem(k, v) } catch(e) {} };
+const artIco = kind => `<span class="art-ico">${artIcoSvg[kind] || artIcoSvg.download}</span>`;
+const ART_KIND = ext => ({html:"html", htm:"html", svg:"html", pdf:"pdf", png:"img", jpg:"img", jpeg:"img", webp:"img", gif:"img", txt:"text", csv:"text", json:"text", md:"text"}[ext] || "download");
+const fmtBytes = n => n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : n >= 1024 ? Math.round(n / 1024) + " KB" : n + " B";
+const artThumb = (slug, a) => {
+  const url = artifactUrl(slug, a.path);
+  const ext = a.path.split(".").pop().toLowerCase();
+  const kind = ART_KIND(ext);
+  const ph = `<span class="art-thumb-ph">${artIcoSvg[kind] || artIcoSvg.download}</span>`;
+  const copy = `<span class="art-copy" role="button" tabindex="0" title="Copy full path" data-copy="${esc(a.abs || a.path)}">${artIcoSvg.copy}</span>`;
+  if(kind === "img" || ext === "svg") return `<span class="art-thumb">${ph}<img src="${esc(url)}" loading="lazy" alt="" onerror="this.remove()">${copy}</span>`;
+  if(kind === "pdf") return `<span class="art-thumb">${ph}<img src="/artifact-thumb/${encodeURIComponent(slug)}/${a.path.split("/").map(encodeURIComponent).join("/")}" loading="lazy" alt="" onerror="this.remove()">${copy}</span>`;
+  if(kind === "html") return `<span class="art-thumb">${ph}<iframe class="art-thumb-frame" sandbox="allow-scripts" loading="lazy" src="${esc(url)}" title="preview"></iframe>${copy}</span>`;
+  return `<span class="art-thumb art-thumb--icon">${ph}${copy}</span>`;
+};
+const artChip = (slug, a, i) => `<button class="art-chip" data-idx="${i}" title="Preview">${artThumb(slug, a)}<span class="art-txt"><span class="art-name">${esc(a.path.split("/").pop())}</span><span class="art-meta">${esc(a.path.split("/").slice(0, -1).join("/"))} · ${fmtBytes(a.bytes)}</span></span></button>`;
+const artifactUrl = (slug, p) => "/artifact/" + encodeURIComponent(slug) + "/" + p.split("/").map(encodeURIComponent).join("/");
+async function openArtifact(slug, a){
+  const body = $("#artifact-body");
+  $("#artifact-title").textContent = a.path.split("/").pop();
+  $("#artifact-path").textContent = a.path + " · " + fmtBytes(a.bytes);
+  const url = artifactUrl(slug, a.path);
+  const kind = ART_KIND(a.path.split(".").pop().toLowerCase());
+  body.innerHTML = "";
+  if(kind === "html") body.innerHTML = `<iframe class="art-frame" sandbox="allow-scripts" src="${esc(url)}" title="Artefact preview"></iframe>`;
+  else if(kind === "pdf") body.innerHTML = `<iframe class="art-frame" src="${esc(url)}" title="Artefact preview"></iframe>`;
+  else if(kind === "img") body.innerHTML = `<img class="art-img" src="${esc(url)}" alt="Artefact preview">`;
+  else if(kind === "text"){
+    body.innerHTML = '<p class="empty">Loading…</p>';
+    try {
+      const t = await fetch(url).then(r => r.text());
+      body.innerHTML = `<pre class="art-text">${esc(t.slice(0, 200000))}</pre>`;
+    } catch(e){ body.innerHTML = `<p class="error">${esc(e.message)}</p>`; }
+  }
+  else body.innerHTML = `<div class="art-dl"><p class="empty">No inline preview for this file type.</p><a class="ghost" href="${esc(url)}" download>Download file</a></div>`;
+  $("#artifact-dialog").showModal();
+}
+
+const ico = {
+  refresh:'<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M13.6 7.1a5.7 5.7 0 1 0 .1 1.6"/><path d="M14 2.4v4.2H9.8"/></svg>',
+  back:'<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 3.5 5 8l4.5 4.5"/></svg>',
+  chevR:'<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 3.5 11 8l-4.5 4.5"/></svg>',
+  chevL:'<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 3.5 5 8l4.5 4.5"/></svg>',
+  log:'<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.75" y="2.25" width="10.5" height="11.5" rx="1.5"/><path d="M5.25 5.5h5.5M5.25 8h5.5M5.25 10.5h3.5"/></svg>',
+  plus:'<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>',
+  x:'<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg>'
+};
+
+async function api(path){
+  const r = await fetch(path, {cache:"no-store"});
+  if(!r.ok){ let m = String(r.status); try{ m = (await r.json()).error || m; }catch{} throw new Error(m); }
+  return r.json();
+}
+const counts = p => p.counts || {done:0, wip:0, open:0, blocked:0};
+async function post(path, body){
+  const r = await fetch(path, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(body || {})});
+  if(!r.ok){ let m = String(r.status); try{ m = (await r.json()).error || m; }catch{} throw new Error(m); }
+  return r.json();
+}
+const stamp = () => { $("#updated").textContent = "live · " + new Date().toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"}); };
+
+function badges(c, labels){
+  return `<span class="badges">${KEYS.map(k =>
+    `<span class="badge ${k}">${c[k]} ${labels ? LABEL[k] : k}</span>`).join("")}</span>`;
+}
+
+function visibleProjects(){
+  const q = state.query.toLowerCase();
+  return state.projects
+    .filter(p => !q || (p.title + " " + p.slug + " " + (p.stage || "")).toLowerCase().includes(q))
+    .filter(p => {
+      const c = counts(p), open = c.wip + c.open;
+      if(state.filter === "attention") return c.blocked > 0;
+      if(state.filter === "active") return open > 0;
+      if(state.filter === "quiet") return open === 0;
+      return true;
+    })
+    .sort((a,b) => (counts(b).blocked - counts(a).blocked)
+      || ((counts(b).wip + counts(b).open) - (counts(a).wip + counts(a).open))
+      || a.title.localeCompare(b.title));
+}
+
+function renderSidebar(){
+  const q = state.query.toLowerCase();
+  const list = state.projects
+    .filter(p => !q || (p.title + " " + p.slug).toLowerCase().includes(q))
+    .sort((a,b) => (counts(b).blocked - counts(a).blocked) || a.title.localeCompare(b.title));
+  $("#nav-list").innerHTML = list.map(p => {
+    const c = counts(p);
+    return `<li><a href="#/${esc(p.slug)}" class="${state.slug === p.slug ? "active" : ""}${c.blocked ? " has-blocked" : ""}">
+      <b>${esc(p.title)}</b><small><em>${c.wip + c.open} open</em>${c.blocked ? `<span>${c.blocked} blocked</span>` : "<span></span>"}</small></a></li>`;
+  }).join("") || '<li class="empty">No tracked projects.</li>';
+}
+
+function card(p){
+  const c = counts(p);
+  return `<a class="card${c.blocked ? " attn" : ""}" href="#/${esc(p.slug)}">
+    <h3>${esc(p.title)}</h3><div class="path">${esc(p.folder)}</div>
+    ${p.error ? `<p class="error">${esc(p.error)}</p>` : `${p.stage ? `<p>${esc(p.stage)}</p>` : ""}${badges(c, true)}
+    ${p.next_preview ? `<p class="next">Next: ${fmt(p.next_preview)}</p>` : ""}`}</a>`;
+}
+
+function renderMain(){
+  const m = $("#main");
+  if(state.slug) return renderDetail(m);
+  const list = visibleProjects();
+  const t = {done:0, wip:0, open:0, blocked:0};
+  for(const p of state.projects){ const c = counts(p); for(const k of KEYS) t[k] += c[k]; }
+  m.innerHTML = `
+    <div class="hero"><h1>Projects</h1><p>Live from every PROGRESS.md tracker · ${state.projects.length} tracked</p></div>
+    <div class="pills">${KEYS.map(k => `<span class="pill"><b>${t[k]}</b>${LABEL[k]}</span>`).join("")}</div>
+    <div class="chips" role="group">
+      ${[["all","All"],["attention","Needs attention"],["active","Active"],["quiet","Clear"]].map(([v,l]) =>
+        `<button class="chip" data-filter="${v}" aria-pressed="${state.filter === v}">${l}</button>`).join("")}
+    </div>
+    <div class="grid">${list.map(card).join("") || '<p class="empty">Nothing matches this filter.</p>'}</div>`;
+  m.querySelectorAll(".chip").forEach(b => b.onclick = () => { state.filter = b.dataset.filter; renderMain(); });
+}
+
+function decRows(title, rows){
+  if(!rows || !rows.length) return "";
+  return `<section><h2>${esc(title)}</h2>${rows.map(r =>
+    `<div class="dec-row"><span class="dec-id">${esc(r[0])}</span><span>${r.slice(1).map(fmt).join(" · ")}</span></div>`).join("")}</section>`;
+}
+
+async function renderDetail(m){
+  m.innerHTML = '<p class="empty">Loading…</p>';
+  const slug = state.slug;
+  let d, arts = [];
+  try {
+    const [det, ar] = await Promise.all([
+      api("/api/projects/" + encodeURIComponent(slug)),
+      api("/api/projects/" + encodeURIComponent(slug) + "/artifacts").catch(() => ({artifacts: []}))
+    ]);
+    d = det;
+    arts = ar.artifacts || [];
+  }
+  catch(e){ m.innerHTML = `<p class="error">Could not load this project: ${esc(e.message)}</p>`; return; }
+  const c = counts(d), groups = [];
+  for(const t of (d.tasks || [])){
+    const g = groups[groups.length - 1];
+    if(g && g.section === t.section) g.items.push(t); else groups.push({section: t.section, items:[t]});
+  }
+  let filter = null; // status filter driven by the badge buttons; local so navigation resets it
+  let view = "tasks"; // header toggle: tasks or artifacts
+  let artSort = "newest"; // artifacts sort: newest (server order) / oldest / name
+  let artTypeFilter = null; // file-type filter chip in the artifacts view
+  const badgeBtns = () => `<span class="badges">${KEYS.map(k =>
+    `<button class="badge ${k}${filter === k ? " on" : ""}" data-state="${k}" aria-pressed="${filter === k}" ${c[k] ? `title="Show only ${LABEL[k]} tasks"` : "disabled"}>${c[k]} ${LABEL[k]}</button>`).join("")}</span>`;
+  const typeChips = () => {
+    const tc = {};
+    arts.forEach(a => { const e = a.path.split(".").pop().toLowerCase(); tc[e] = (tc[e] || 0) + 1; });
+    return `<span class="badges">${Object.keys(tc).map(e =>
+      `<button class="badge type t-${ART_KIND(e)}${artTypeFilter === e ? " on" : ""}" data-type="${e}" aria-pressed="${artTypeFilter === e}" title="Show only ${e.toUpperCase()} files">${tc[e]} ${e.toUpperCase()}</button>`).join("")}</span>`;
+  };
+  const paint = () => {
+    const shown = groups
+      .map(g => ({section: g.section, items: g.items.filter(t => !filter || t.state === filter)}))
+      .filter(g => g.items.length);
+    const tasksHtml = `
+        ${(!filter || filter === "blocked") && d.blockers && d.blockers.length ? `<div class="blockers"><h3>Blockers</h3><ul class="tasks">${d.blockers.map(b =>
+          `<li class="${b.state}"><span class="mark">${MARK[b.state] || "[-]"}</span><span>${fmt(b.text)}</span></li>`).join("")}</ul></div>` : ""}
+        <section><h2>Tracker${filter ? `<span class="muted">showing ${LABEL[filter]} only</span><button class="badge-clear">clear</button>` : ""}</h2>
+          ${shown.map(g =>
+            `<div class="phase"><h3>${esc(g.section || "tasks")}</h3><ul class="tasks">${g.items.map(t =>
+              `<li class="${t.state}"><span class="mark">${MARK[t.state]}</span><span>${fmt(t.text)}</span></li>`).join("")}</ul></div>`).join("") || '<p class="empty">No tasks with this status.</p>'}</section>
+        ${d.decisions ? decRows("Decision register — open questions", d.decisions.open) + decRows("Decision register — resolutions", d.decisions.resolutions) : ""}`;
+    const order = arts.map((a, i) => i) // server ships newest-first; re-order client-side per sort mode
+      .filter(i => !artTypeFilter || arts[i].path.split(".").pop().toLowerCase() === artTypeFilter);
+    if(artSort === "oldest") order.reverse();
+    else if(artSort === "name") order.sort((x, y) =>
+      arts[x].path.split("/").pop().toLowerCase().localeCompare(arts[y].path.split("/").pop().toLowerCase()));
+    const artsHtml = order.length
+      ? `<section class="artefacts"><div class="sec-head"><h2>Artifacts</h2><div class="view-toggle sort-group">${["newest", "oldest", "name"].map(s =>
+          `<button class="vt-btn${artSort === s ? " on" : ""}" data-sort="${s}" aria-pressed="${artSort === s}">${s[0].toUpperCase() + s.slice(1)}</button>`).join("")}</div></div><div class="art-grid">${order.map(i => artChip(slug, arts[i], i)).join("")}</div></section>`
+      : `<section class="artefacts"><h2>Artifacts</h2><p class="empty">${artTypeFilter ? "No " + artTypeFilter.toUpperCase() + " artifacts in this project." : "No artifacts in this project yet."}</p></section>`;
+    m.innerHTML = `
+    <div class="detail-grid${railOpen ? "" : " rail-hidden"}">
+      <div class="detail-main">
+        <div class="topline"><a class="back" href="#/">${ico.back} All projects</a>
+          <button id="refresh2" class="ghost">${ico.refresh} Refresh</button></div>
+        <div class="hero">
+          <div class="hero-txt"><h1>${esc(d.title)}</h1>
+            <p><span class="path">${esc(d.folder)}</span>${d.owner ? ` · Owner ${esc(d.owner)}` : ""}${d.stage ? ` · ${esc(d.stage)}` : ""}${d.status_date ? ` · status ${esc(d.status_date)}` : ""}${d.last_change ? ` · last tracker change ${esc(d.last_change)}` : ""}</p>
+            <div class="hero-badges">${view === "artifacts" ? typeChips() : badgeBtns()}</div></div>
+          <div class="hero-actions">
+            <div class="view-toggle" role="tablist" aria-label="Project view">
+              <button class="vt-btn${view === "tasks" ? " on" : ""}" data-view="tasks" role="tab" aria-selected="${view === "tasks"}">Tasks</button>
+              <button class="vt-btn${view === "artifacts" ? " on" : ""}" data-view="artifacts" role="tab" aria-selected="${view === "artifacts"}">Artifacts</button>
+            </div>
+            ${railOpen ? "" : `<button id="rail-expand" class="ghost sm" title="Show change log" aria-label="Show change log" aria-expanded="false" aria-controls="log-feed">${ico.log}</button>`}
+          </div>
+        </div>
+        ${view === "artifacts" ? artsHtml : tasksHtml}
+      </div>
+      <aside class="log-rail">
+        <div class="rail-head"><h2>Change log</h2><button id="rail-toggle" class="ghost sm" title="Collapse change log" aria-label="Collapse change log" aria-expanded="true" aria-controls="log-feed">${ico.chevR}</button></div>
+        ${d.log && d.log.length ? `<div class="log-feed">${d.log.map(r =>
+          `<div class="log-row"><span class="log-date">${esc(r.date)}${r.time ? ` <span class="log-time">${esc(r.time)}</span>` : ""}</span><span class="log-who">${esc(r.who)}</span><span class="log-text">${fmt(r.change)}</span></div>`).join("")}</div>`
+        : '<p class="empty">No change log entries yet.</p>'}
+      </aside>
+    </div>`;
+    m.querySelectorAll(".vt-btn[data-view]").forEach(b => b.onclick = () => { view = b.dataset.view; paint(); });
+    m.querySelectorAll(".sort-group .vt-btn").forEach(b => b.onclick = () => { artSort = b.dataset.sort; paint(); });
+    m.querySelectorAll(".badges .badge[data-state]").forEach(b => b.onclick = () => {
+      filter = filter === b.dataset.state ? null : b.dataset.state;
+      paint();
+    });
+    m.querySelectorAll(".badges .badge[data-type]").forEach(b => b.onclick = () => {
+      artTypeFilter = artTypeFilter === b.dataset.type ? null : b.dataset.type;
+      paint();
+    });
+    m.querySelectorAll(".art-copy").forEach(el => el.onclick = ev => {
+      ev.stopPropagation(); // the chip underneath opens the preview modal
+      copyText(el.dataset.copy).then(() => {
+        el.classList.add("copied");
+        el.innerHTML = artIcoSvg.check;
+        setTimeout(() => { el.classList.remove("copied"); el.innerHTML = artIcoSvg.copy; }, 1200);
+      });
+    });
+    const railT = m.querySelector("#rail-toggle");
+    if(railT) railT.onclick = () => { railOpen = false; lsSet("tracker.rail", "0"); paint(); };
+    const railX = m.querySelector("#rail-expand");
+    if(railX) railX.onclick = () => { railOpen = true; lsSet("tracker.rail", "1"); paint(); };
+    const clr = m.querySelector(".badge-clear");
+    if(clr) clr.onclick = () => { filter = null; paint(); };
+    m.querySelectorAll(".art-chip").forEach(el => el.onclick = () => openArtifact(slug, arts[Number(el.dataset.idx)]));
+    $("#refresh2").onclick = loadAll;
+  };
+  paint();
+}
+
+function route(){
+  state.slug = location.hash.startsWith("#/") && location.hash.length > 2 ? decodeURIComponent(location.hash.slice(2)) : null;
+  document.body.classList.toggle("detail-open", !!state.slug); // detail pages run full width
+  renderSidebar();
+  renderMain();
+}
+
+async function loadAll(){
+  try {
+    const data = await api("/api/projects");
+    state.projects = data.projects;
+    stamp();
+    route();
+  } catch(e){ $("#main").innerHTML = `<p class="error">Could not reach the tracker API: ${esc(e.message)}</p>`; }
+}
+
+$("#search").addEventListener("input", e => { state.query = e.target.value.trim(); renderSidebar(); if(!state.slug) renderMain(); });
+$("#add-root").innerHTML = ico.plus;
+const setNav = open => {
+  document.documentElement.classList.toggle("nav-hidden", !open);
+  $("#nav-toggle").setAttribute("aria-expanded", String(open));
+  lsSet("tracker.nav", open ? "1" : "0");
+};
+$("#nav-toggle").onclick = () => setNav(false);
+$("#nav-expand").onclick = () => setNav(true);
+$("#roots-close").innerHTML = ico.x;
+$("#artifact-close").innerHTML = ico.x;
+$("#artifact-close").onclick = () => $("#artifact-dialog").close();
+$("#artifact-dialog").addEventListener("close", () => { $("#artifact-body").innerHTML = ""; });
+$("#theme-toggle").onclick = () => {
+  const light = document.documentElement.classList.toggle("theme-light");
+  try{ localStorage.setItem("tracker.theme", light ? "light" : "dark"); }catch(e){}
+};
+
+async function refreshRootsList(){
+  const r = await api("/api/roots");
+  const row = (p, removable) => `<div class="root-row"><span class="mono">${esc(p)}</span>${removable
+    ? `<button class="rm" data-path="${esc(p)}" title="Remove">${ico.x}</button>` : '<span class="hint">via --add</span>'}</div>`;
+  $("#roots-list").innerHTML =
+    (r.saved.map(p => row(p, true)).join("") || '<p class="hint">No extra folders linked yet.</p>')
+    + r.cli.map(p => row(p, false)).join("");
+  $("#roots-list").querySelectorAll(".rm").forEach(b => b.onclick = async () => {
+    try { await post("/api/roots/remove", {path: b.dataset.path}); await refreshRootsList(); loadAll(); }
+    catch(e){ $("#roots-error").textContent = e.message; }
+  });
+}
+
+$("#add-root").onclick = () => { $("#roots-error").textContent = ""; $("#root-path").value = ""; $("#roots-dialog").showModal(); refreshRootsList(); };
+$("#roots-close").onclick = () => $("#roots-dialog").close();
+$("#roots-form").onsubmit = async e => {
+  e.preventDefault();
+  $("#roots-error").textContent = "";
+  try {
+    await post("/api/roots/add", {path: $("#root-path").value.trim()});
+    $("#root-path").value = "";
+    await refreshRootsList();
+    loadAll();
+  } catch(err){ $("#roots-error").textContent = err.message; }
+};
+
+window.addEventListener("hashchange", route);
+loadAll();

@@ -1,0 +1,23 @@
+name: Docs
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      # Relative and absolute link check over every doc surface. The
+      # Perseon-Lab GitHub URLs are excluded until the public mirror exists;
+      # drop the exclusion when it does.
+      - name: Check links
+        uses: lycheeverse/lychee-action@v2
+        with:
+          args: >-
+            --no-progress
+            --exclude 'github\.com/Perseon-Lab'
+            README.md AGENTS.md CLAUDE.md docs/ template/ skills/

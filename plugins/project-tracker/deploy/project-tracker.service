@@ -1,0 +1,26 @@
+# Project Tracker — always-on systemd service (user-level).
+#
+# Install:
+#   1. Clone this repository somewhere stable and edit the ExecStart path
+#      below to the absolute path of your serve.py.
+#   2. cp deploy/project-tracker.service ~/.config/systemd/user/
+#   3. systemctl --user daemon-reload
+#   4. systemctl --user enable --now project-tracker
+#   5. Optional, keeps it alive after logout or reboot:
+#      loginctl enable-linger "$USER"
+#
+# Logs:    journalctl --user -u project-tracker -f
+# Restart after a code update:  systemctl --user restart project-tracker
+# Full walkthrough: docs/ALWAYS-ON.md
+
+[Unit]
+Description=Project Tracker dashboard (live PROGRESS.md viewer)
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/project-tracker/serve.py --host 127.0.0.1 --port 4720
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=default.target

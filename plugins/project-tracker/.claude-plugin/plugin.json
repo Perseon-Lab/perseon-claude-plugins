@@ -1,0 +1,20 @@
+{
+  "name": "project-tracker",
+  "version": "1.2.0",
+  "description": "A live dashboard for the plain-text PROGRESS.md trackers you already keep, plus the project scaffold, two tracker skills and optional always-on deployment files (systemd/Docker). Point it at a folder of projects and get tasks, blockers, change logs and decision registers live from disk.",
+  "author": {
+    "name": "Perseon Labs",
+    "url": "https://perseon.ai"
+  },
+  "homepage": "https://github.com/Perseon-Lab/project-tracker",
+  "repository": "https://github.com/Perseon-Lab/project-tracker",
+  "license": "MIT",
+  "keywords": [
+    "progress",
+    "project-management",
+    "progress-md",
+    "tracker",
+    "dashboard",
+    "scaffold"
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "name": "perseon-labs",
+  "owner": {
+    "name": "Perseon Labs"
+  },
+  "plugins": [
+    {
+      "name": "project-tracker",
+      "source": "./plugins/project-tracker",
+      "description": "A live PROGRESS.md progress viewer for coding agents: parses trackers straight from disk and serves a small web app. Ships the tracking-protocol and app-operations skills."
+    }
+  ]
+}

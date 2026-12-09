@@ -1,0 +1,26 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test suite and tracker lint
+        run: |
+          python -m unittest discover -s tests -v
+          python serve.py --validate demo
+      - name: Package the plugin zip
+        run: git archive --format=zip --output "project-tracker-${GITHUB_REF_NAME}.zip" HEAD
+      - name: Create the GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: project-tracker-*.zip
+          generate_release_notes: true

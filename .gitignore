@@ -1,0 +1,8 @@
+# Python / machine state — a vendored plugin must never carry these
+__pycache__/
+*.pyc
+.pytest_cache/
+.thumbs/
+plugins/**/roots.json
+*.log
+.DS_Store

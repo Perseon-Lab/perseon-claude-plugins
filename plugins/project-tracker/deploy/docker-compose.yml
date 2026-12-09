@@ -1,0 +1,22 @@
+# Project Tracker — always-on compose service.
+#
+# 1. Edit the volumes path below to your projects folder (absolute path).
+# 2. From this directory:  docker compose up -d
+#
+# The dashboard is published on loopback only: http://127.0.0.1:4720
+# The container serves exactly the mounted root (--root /projects); your
+# trackers stay on your machine and the image holds no data.
+# Update:  docker compose build && docker compose up -d
+services:
+  project-tracker:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: project-tracker:local
+    container_name: project-tracker
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:4720:4720"
+    volumes:
+      - /absolute/path/to/your/projects:/projects
+    command: ["python3", "serve.py", "--host", "0.0.0.0", "--port", "4720", "--root", "/projects"]

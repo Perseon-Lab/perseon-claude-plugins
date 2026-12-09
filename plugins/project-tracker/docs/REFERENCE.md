@@ -1,0 +1,75 @@
+# Reference
+
+Complete flags, scan rules, state file and HTTP API. For the narrative version
+see [GUIDE.md](GUIDE.md); for the file format see [TRACKER-FORMAT.md](TRACKER-FORMAT.md).
+
+Requirements: Python 3.9+, nothing else. `pdftoppm` (poppler-utils) is
+optional and only used for PDF thumbnail previews.
+
+## Command line
+
+Every mode except serving performs its action and exits.
+
+| Flag | Semantics |
+|---|---|
+| `--host ADDR` | Bind address. Default `127.0.0.1`, which answers only locally opened pages (Host/Origin checks). Use `0.0.0.0` or a trusted-network address to share; there is no authentication. |
+| `--port N` | Port. Default `4720`. |
+| `--set-default-root DIR` | Save DIR as the saved projects folder in `roots.json` (`default_root`). Created if missing. Exits without serving. |
+| `--new-project SLUG` | Build a project folder from the bundled `template/scaffold/` into the target root (see `--into`), fill supplied placeholders plus today's date, report unfilled markers, exit. Refuses an invalid slug or an existing target. |
+| `--into DIR` | Target root for `--new-project`. Default: the saved projects folder (fallback: a sibling `projects/` folder). Created if missing. |
+| `--name N` `--owner W` `--mission T` `--kanban ID` | Values for the scaffold's `{{PROJECT_NAME}}`, `{{OWNER}}`, `{{ONE_LINE_MISSION}}`, `{{KANBAN_ID}}` slots. `{{PROJECT_NAME}}` falls back to the slug; unfilled slots stay as visible markers. |
+| `--validate PATH` | Lint a `PROGRESS.md`, or every tracker in a folder (skip list applies). Prints findings and a summary. Exit `0` clean or info only; `1` on any error or warning. See [TRACKER-FORMAT.md](TRACKER-FORMAT.md) for the rule table. |
+| `--root DIR` | Serve exactly these roots this session — no saved default, no linked folders, no machine registry. Repeatable. Use for demos and CI. |
+| `--add DIR` | Extra scan root for this session, on top of the default scan. Repeatable. |
+
+### Scan set
+
+Serving collects trackers from: the saved projects folder (`roots.json`
+`default_root`; fallback: the sibling `projects/` folder), folders linked in
+the UI (persisted as `extra_roots`), and `--add` folders. `--root` replaces
+all of that for the session. A project is any folder containing a
+`PROGRESS.md`; folders named `_template`, `_archived`, `_backup`, `public`,
+`.git` and `node_modules` are skipped.
+
+### State on disk
+
+`roots.json` (next to `serve.py`, git-ignored) is the only state the app
+writes:
+
+```json
+{
+  "default_root": "/absolute/path/to/projects",
+  "extra_roots": ["/absolute/path/to/another-root"]
+}
+```
+
+## HTTP API
+
+All endpoints are read-only JSON except the two registry writes. Cross-origin
+writes are refused; request bodies are capped at 4000 bytes.
+
+| Endpoint | Method | Returns |
+|---|---|---|
+| `/api/health` | GET | `{"ok": true, "app": "project-tracker"}` |
+| `/api/projects` | GET | `{"projects": [...]}` — every tracked project: slug, title, owner, stage, status date, task counts, blockers, next-task preview, last change. Parsed live on every request; never cached. The change-log summary per project is capped at the last three rows. |
+| `/api/projects/<slug>` | GET | One project in full: sections, tasks, complete change log (newest first), blockers, decisions, README metadata. `404` for an unknown slug. |
+| `/api/projects/<slug>/artifacts` | GET | `{"artifacts": [...]}` — up to 24 output files, newest first (path, size, mtime). |
+| `/api/roots` | GET | `{"default": str, "saved": [...], "cli": [...]}` — the saved default projects folder, folders linked in the UI, and session-only `--add` roots. |
+| `/api/roots/add` | POST | Body `{"path": "/absolute/folder"}`. The folder must exist and contain a `PROGRESS.md` itself or in a direct subfolder. Adds to `extra_roots` and persists. Returns the updated root lists. |
+| `/api/roots/remove` | POST | Body `{"path": "/absolute/folder"}`. Only folders linked in the app can be removed (never the saved default or `--add` roots, which are not registry state). |
+
+Preview routes (`/artifact-thumb/<slug>/<file>` and the artifact preview
+routes) serve project output files to the app's own pages: traversal-proof,
+type-restricted, and html/svg previews run in a CSP-sandboxed iframe with an
+opaque origin so a previewed file can never call back into the app.
+
+## Security model
+
+- Default bind is loopback; a loopbound server answers only local pages.
+- There is no authentication. Only bind non-loopback addresses on networks
+  where every device is trusted (see [SECURITY.md](../SECURITY.md)).
+- Serving is traversal-proof: requested paths must resolve inside the project
+  folder or `static/`.
+- The only writable HTTP surface is the folder registry. Trackers, project
+  folders and settings are never written over HTTP — project scaffolding and
+  validation are CLI-only.

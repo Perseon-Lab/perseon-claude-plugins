@@ -1,0 +1,8 @@
+# machine state written by the app (folder registry + thumbnail render cache)
+roots.json
+.thumbs/
+
+# python
+__pycache__/
+*.pyc
+
