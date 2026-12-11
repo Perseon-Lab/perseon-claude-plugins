@@ -61,6 +61,9 @@ skills/                  # bundled Claude Code skills — project-tracking-proto
                          # task-handoff (agent contract) + 8 slash commands (status, next, …)
 agents/                  # five plugin subagents (researcher, writer, builder, reviewer,
                          # tracker-keeper); project memory, never edit PROGRESS.md themselves
+.claude/            # repo-local exposure only (never shipped): .claude/skills/ and
+                    # .claude/agents/ symlink EVERY bundled skill and agent so sessions
+                    # opened in a checkout auto-load them
 .claude-plugin/     # plugin manifest and the listing icon
 planning/           # sanitisation ledger — the only place internal specifics may live
 screenshots/        # webp captures of demo data only; see its README

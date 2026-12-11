@@ -28,11 +28,18 @@ SKILLS = {
     "project-tracker-operations": REPO / "skills" / "project-tracker-operations" / "SKILL.md",
 }
 SYMLINKS = [REPO / ".claude" / "skills" / name for name in SKILLS]
-# Slash commands ship as skills (/project-tracker:<name>). They are deliberately NOT
-# symlinked into .claude/skills: bare names like `status` would collide with built-ins.
+# Repo-local exposure: EVERY bundled skill is symlinked into .claude/skills and every
+# plugin agent into .claude/agents, so sessions opened in a checkout auto-load them
+# (owner decision 2026-12-11; before that only the two big skills were exposed, to
+# keep bare command names like `status` out of the session). Hub copies exclude
+# .claude/ wholesale — this is repo-local only and never ships to the plugin.
 COMMANDS = ["status", "next", "delegate", "plan", "log", "close-phase", "new-project", "digest"]
 WRITING_COMMANDS = {"delegate", "plan", "log", "close-phase", "new-project"}
 AGENTS = ["researcher", "writer", "builder", "reviewer", "tracker-keeper"]
+AGENT_LINKS = [REPO / ".claude" / "agents" / f"{name}.md" for name in AGENTS]
+# Repo-local exposure (.claude/) exists only in the source checkout; the vendored
+# marketplace copy ships without it, so these tests skip there by design.
+REPO_LOCAL_EXPOSURE = (REPO / ".claude" / "skills").is_dir()
 # Fields Claude Code silently ignores on plugin agents — shipping one is a silent no-op.
 IGNORED_AGENT_FIELDS = ("permissionMode:", "hooks:", "mcpServers:", "initialPrompt:")
 
@@ -66,12 +73,28 @@ class PluginPackageTests(unittest.TestCase):
             self.assertTrue(text.startswith("---"), f"{name}: SKILL.md must open with frontmatter")
             self.assertIn(f"name: {name}", text.split("---", 2)[1], f"{name}: frontmatter name mismatch")
 
+    @unittest.skipUnless(REPO_LOCAL_EXPOSURE, "source checkout only; vendored copies ship no .claude/")
     def test_repo_local_symlinks_resolve_to_bundled_skills(self):
         for name, link in zip(SKILLS, SYMLINKS):
             self.assertTrue(link.is_symlink(), f".claude/skills/{name} must stay a symlink")
             self.assertEqual(link.resolve(), SKILLS[name].resolve().parent)
             through = (link / "SKILL.md").read_text(encoding="utf-8")  # reads through the link
             self.assertTrue(through.startswith("---"))
+
+    @unittest.skipUnless(REPO_LOCAL_EXPOSURE, "source checkout only; vendored copies ship no .claude/")
+    def test_all_bundled_skills_exposed_repo_locally(self):
+        exposed = sorted(p.name for p in (REPO / ".claude" / "skills").iterdir())
+        bundled = sorted(p.name for p in (REPO / "skills").iterdir())
+        self.assertEqual(exposed, bundled, ".claude/skills must mirror skills/ exactly")
+        for link in (REPO / ".claude" / "skills").iterdir():
+            through = (link / "SKILL.md").read_text(encoding="utf-8")
+            self.assertTrue(through.startswith("---"), f"{link.name}: link does not resolve to a SKILL.md")
+
+    @unittest.skipUnless(REPO_LOCAL_EXPOSURE, "source checkout only; vendored copies ship no .claude/")
+    def test_all_plugin_agents_exposed_repo_locally(self):
+        for name, link in zip(AGENTS, AGENT_LINKS):
+            self.assertTrue(link.is_symlink(), f".claude/agents/{name}.md must stay a symlink")
+            self.assertEqual(link.resolve(), (REPO / "agents" / f"{name}.md").resolve())
 
     def test_command_skills_exist_and_writers_are_user_only(self):
         for name in COMMANDS:
@@ -82,8 +105,6 @@ class PluginPackageTests(unittest.TestCase):
             user_only = "disable-model-invocation: true" in fm
             self.assertEqual(user_only, name in WRITING_COMMANDS,
                              f"{name}: only commands that write trackers are user-only")
-            self.assertFalse((REPO / ".claude" / "skills" / name).exists(),
-                             f"{name}: command skills must not be exposed repo-locally")
 
     def test_handoff_skill_is_agent_facing(self):
         fm = frontmatter(REPO / "skills" / "task-handoff" / "SKILL.md")
