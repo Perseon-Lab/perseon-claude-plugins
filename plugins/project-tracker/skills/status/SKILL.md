@@ -2,7 +2,7 @@
 name: status
 description: "Show where tracked projects stand: blockers and who owns them, work in progress, stale tasks and quiet projects, read live from every PROGRESS.md. Use when the user asks for project status, what's blocked, what's in flight, how a project is going, or for a morning overview of their projects."
 argument-hint: "[project slug or folder]"
-allowed-tools: Bash(python3 "${CLAUDE_PLUGIN_ROOT}/serve.py" *)
+allowed-tools: Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/tracker.sh" *)
 version: 1.0.0
 author: Perseon Labs
 license: MIT
@@ -16,13 +16,13 @@ tags:
 Get the live parse. It's the same data the dashboard shows, read from disk right now:
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/serve.py" --report            # every tracked project
-python3 "${CLAUDE_PLUGIN_ROOT}/serve.py" --report <folder>   # one project, or a folder of projects
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/tracker.sh" --report            # every tracked project
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/tracker.sh" --report <folder>   # one project, or a folder of projects
 ```
 
 Arguments: `$ARGUMENTS`. If it names a project slug, report all projects and keep only that one. If it's a path, pass it to `--report`.
 
-If the report lists no projects, the app doesn't know where the user's projects live yet. Ask, pass their folder to `--report`, and offer `python3 "${CLAUDE_PLUGIN_ROOT}/serve.py" --set-default-root <folder>` so it's remembered.
+If the report lists no projects, the app doesn't know where the user's projects live yet. Ask, pass their folder to `--report`, and offer `bash "${CLAUDE_PLUGIN_ROOT}/scripts/tracker.sh" --set-default-root <folder>` so it's remembered.
 
 ## What to report
 

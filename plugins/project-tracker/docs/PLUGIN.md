@@ -49,7 +49,7 @@ read-only ones on its own when you ask "what's blocked?".
 | `writer` | Copy and docs in the project's voice, facts only from sources | `production/` |
 | `builder` | One coding task, the project's checks run, exact evidence recorded | the brief's scope |
 | `reviewer` | Independently checks a task claimed done really is; verdict with evidence | `review/` |
-| `tracker-keeper` | Low-cost tracker hygiene: lint, stale work, thin evidence, stage drift | nothing but its log |
+| `tracker-keeper` | Low-cost tracker hygiene: lint, stale work, thin evidence, stage drift | `review/` (audit report only) |
 
 How they work together:
 
@@ -69,7 +69,8 @@ How they work together:
 ### Agent memory
 
 Every agent has persistent, project-scoped memory: a `MEMORY.md` under
-`.claude/agent-memory/<agent>/` in the folder you open Claude Code in. They
+`.claude/agent-memory/project-tracker-<agent>/` in the folder you open Claude
+Code in (for example `.claude/agent-memory/project-tracker-builder/`). They
 read it before starting and update it after finishing — the writer remembers
 each project's voice and your corrections, the builder the test command that
 actually works, the researcher which sources proved reliable. Notes are tagged

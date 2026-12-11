@@ -3,7 +3,7 @@ name: delegate
 description: "Hand a tracked task to the right project-tracker agent (researcher, writer, builder, reviewer, tracker-keeper), then apply its handoff to PROGRESS.md with evidence. Use when the user wants a task delegated, worked on by an agent, or several independent tasks run in parallel."
 argument-hint: "<task text, or 'next'> [project slug]"
 disable-model-invocation: true
-allowed-tools: Bash(python3 "${CLAUDE_PLUGIN_ROOT}/serve.py" *)
+allowed-tools: Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/tracker.sh" *)
 version: 1.0.0
 author: Perseon Labs
 license: MIT
@@ -24,7 +24,7 @@ Arguments: `$ARGUMENTS`.
 
 ## 1. Resolve the task
 
-Run `python3 "${CLAUDE_PLUGIN_ROOT}/serve.py" --report [<folder>]` and find the project and the exact task line.
+Run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/tracker.sh" --report [<folder>]` and find the project and the exact task line.
 
 - If the argument is `next` or empty, choose the task the way `/project-tracker:next` does.
 - If several tasks are named and they're independent (different files, no ordering between them), plan to run their agents in parallel.
@@ -37,11 +37,11 @@ Use the agents in this plugin: `project-tracker:researcher`, `project-tracker:wr
 
 ## 3. Open the task in the tracker
 
-Before launching, mark the line `[~] … — <Agent name>, YYYY-MM-DD` and add a change-log entry saying the agent started. Opening the task like this is protocol. It also stops a second session from picking up the same task.
+Before launching, mark the line `[~] … — <Agent name>, YYYY-MM-DD` and add a change-log entry as `Claude (coordinator)` saying the agent started. Opening the task like this is protocol. It also stops a second session from picking up the same task.
 
 ## 4. Brief and launch
 
-Write the brief exactly as `task-handoff` defines it, with absolute paths. Set the `Validator:` field to `python3 ${CLAUDE_PLUGIN_ROOT}/serve.py --validate <project folder>`. Point `Context:` at the files the agent should read first. Launch with the Agent tool, one call per task. Put independent tasks in the same message so they run in parallel.
+Write the brief exactly as `task-handoff` defines it, with absolute paths. Set the `Validator:` field to `bash ${CLAUDE_PLUGIN_ROOT}/scripts/tracker.sh --validate <project folder>`. Point `Context:` at the files the agent should read first. Launch with the Agent tool, one call per task. Put independent tasks in the same message so they run in parallel.
 
 ## 5. Apply each handoff
 

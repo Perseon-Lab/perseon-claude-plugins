@@ -1,6 +1,6 @@
 {
   "name": "project-tracker",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "description": "A live dashboard for the plain-text PROGRESS.md trackers you already keep, plus slash commands (status, next, delegate, plan, log, close-phase, digest, new-project), five project agents with memory (researcher, writer, builder, reviewer, tracker-keeper), the project scaffold and optional always-on deployment files. Point it at a folder of projects and get tasks, blockers, change logs and decision registers live from disk.",
   "author": {
     "name": "Perseon Labs",

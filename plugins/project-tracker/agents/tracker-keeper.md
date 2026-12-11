@@ -21,8 +21,8 @@ Read the brief: which project or folder, and the validator command. Check your a
 Run both commands on the target (the brief gives you the plugin root):
 
 ```bash
-python3 <plugin root>/serve.py --validate <folder>   # protocol lint: errors and warnings
-python3 <plugin root>/serve.py --report <folder>     # live parse: tasks, blockers, change log as JSON
+bash <plugin root>/scripts/tracker.sh --validate <folder>   # protocol lint: errors and warnings
+bash <plugin root>/scripts/tracker.sh --report <folder>     # live parse: tasks, blockers, change log as JSON
 ```
 
 Then check what the validator can't see:
@@ -36,11 +36,12 @@ Then check what the validator can't see:
 
 ## Boundaries
 
-Propose, never apply. Don't edit `PROGRESS.md`, `README.md` or any project file. Your only writes are your work log and your agent memory. Don't invent evidence or owners. If something is unknown, the fix is a question for the owner.
+Propose, never apply. Don't edit `PROGRESS.md`, `README.md` or any other existing project file. Your only writes are your audit report, your work log and your agent memory. Don't invent evidence or owners. If something is unknown, the fix is a question for the owner.
 
 ## Output
 
-- Your work log at `work-logs/YYYY-MM-DD-tracker-keeper-<slug>.md`, with the findings grouped by project.
+- An audit report at `review/YYYY-MM-DD-tracker-hygiene.md`: each finding with its evidence and the exact proposed fix. Mark which fixes need the owner's decision.
+- Your work log at `work-logs/YYYY-MM-DD-tracker-keeper-<slug>.md`: what you ran and checked.
 - A short summary in plain words: how many trackers you checked, the issues by type, and the worst three.
 
 ## Finish

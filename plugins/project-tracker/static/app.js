@@ -8,7 +8,7 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const fmt = s => esc(s).replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/`([^`]+)`/g, "<code>$1</code>");
 const MARK = {done:"[x]", wip:"[~]", open:"[ ]", blocked:"[-]"};
 const LABEL = {done:"done", wip:"in progress", open:"open", blocked:"blocked"};
-const KEYS = ["done","wip","open","blocked"];
+const STATES = ["done","wip","open","blocked"];
 const state = {projects:[], query:"", filter:"all", slug:null};
 let detailView = "tasks"; // Tasks/Artifacts toggle: Refresh keeps it, opening a different page resets it
 
@@ -96,7 +96,7 @@ async function post(path, body){
 const stamp = () => { $("#updated").textContent = "live · " + new Date().toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"}); };
 
 function badges(c, labels){
-  return `<span class="badges">${KEYS.map(k =>
+  return `<span class="badges">${STATES.map(k =>
     `<span class="badge ${k}">${c[k]} ${labels ? LABEL[k] : k}</span>`).join("")}</span>`;
 }
 
@@ -141,13 +141,13 @@ function renderMain(){
   if(state.slug) return renderDetail(m);
   const list = visibleProjects();
   const t = {done:0, wip:0, open:0, blocked:0};
-  for(const p of state.projects){ const c = counts(p); for(const k of KEYS) t[k] += c[k]; }
+  for(const p of state.projects){ const c = counts(p); for(const k of STATES) t[k] += c[k]; }
   m.innerHTML = `
     <div class="hero">
       <div class="hero-txt"><h1>Projects</h1><p>Live from every PROGRESS.md tracker · ${state.projects.length} tracked</p></div>
       <button id="refresh-dash" class="ghost">${ico.refresh} Refresh</button>
     </div>
-    <div class="pills">${KEYS.map(k => `<span class="pill"><b>${t[k]}</b>${LABEL[k]}</span>`).join("")}</div>
+    <div class="pills">${STATES.map(k => `<span class="pill"><b>${t[k]}</b>${LABEL[k]}</span>`).join("")}</div>
     <div class="chips" role="group">
       ${[["all","All"],["attention","Needs attention"],["active","Active"],["quiet","Clear"]].map(([v,l]) =>
         `<button class="chip" data-filter="${v}" aria-pressed="${state.filter === v}">${l}</button>`).join("")}
@@ -185,7 +185,7 @@ async function renderDetail(m){
   let artSort = "newest"; // artifacts sort: newest (server order) / oldest / name
   let artTypeFilter = null; // file-type filter chip in the artifacts view
   let artGroup = true; // grouping on by default; local so navigation resets it
-  const badgeBtns = () => `<span class="badges">${KEYS.map(k =>
+  const badgeBtns = () => `<span class="badges">${STATES.map(k =>
     `<button class="badge ${k}${filter === k ? " on" : ""}" data-state="${k}" aria-pressed="${filter === k}" ${c[k] ? `title="Show only ${LABEL[k]} tasks"` : "disabled"}>${c[k]} ${LABEL[k]}</button>`).join("")}</span>`;
   const typeChips = () => {
     const tc = {};

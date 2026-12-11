@@ -2,7 +2,7 @@
 name: next
 description: "Pick the next task worth doing in a tracked project and say which project-tracker agent fits it (researcher, writer, builder, reviewer). Use when the user asks what to work on next, what's the next step on a project, or wants a recommendation before delegating."
 argument-hint: "[project slug or folder]"
-allowed-tools: Bash(python3 "${CLAUDE_PLUGIN_ROOT}/serve.py" *)
+allowed-tools: Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/tracker.sh" *)
 version: 1.0.0
 author: Perseon Labs
 license: MIT
@@ -16,7 +16,7 @@ tags:
 Read the project live:
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/serve.py" --report [<folder>]
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/tracker.sh" --report [<folder>]
 ```
 
 Arguments: `$ARGUMENTS` (a project slug or folder). With none, use the project the conversation is about. If that's unclear, use the most recently active project (`last_change`) and say which one you picked. If the report is empty, ask the user where their projects live.

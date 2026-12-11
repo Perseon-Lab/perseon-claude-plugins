@@ -67,7 +67,7 @@ class PluginPackageTests(unittest.TestCase):
             fm = frontmatter(REPO / "skills" / name / "SKILL.md")
             self.assertIn(f"name: {name}", fm)
             self.assertIn("description:", fm)
-            self.assertIn("${CLAUDE_PLUGIN_ROOT}/serve.py", fm, f"{name}: allowed-tools must pin the bundled serve.py")
+            self.assertIn('${CLAUDE_PLUGIN_ROOT}/scripts/tracker.sh', fm, f"{name}: allowed-tools must pin the bundled tracker.sh wrapper")
             user_only = "disable-model-invocation: true" in fm
             self.assertEqual(user_only, name in WRITING_COMMANDS,
                              f"{name}: only commands that write trackers are user-only")
