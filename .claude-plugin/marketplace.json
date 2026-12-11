@@ -1,10 +1,10 @@
 {
-  "name": "perseon-plugins",
+  "name": "perseon-claude-plugins",
   "owner": {
     "name": "Perseon Labs"
   },
   "metadata": {
-    "description": "Perseon's Claude Code plugin marketplace: add it once, install any plugin in it, starting with Project Tracker."
+    "description": "Perseon's plugin marketplace for Claude Code and claude.ai: add it once, install any plugin in it, starting with Project Tracker."
   },
   "plugins": [
     {

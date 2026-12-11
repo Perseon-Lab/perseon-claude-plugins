@@ -71,7 +71,7 @@ class MarketplaceManifestTests(unittest.TestCase):
         self.data = json.loads(MARKETPLACE.read_text(encoding="utf-8"))
 
     def test_manifest_has_name_owner_and_plugins(self):
-        self.assertEqual(self.data["name"], "perseon-plugins")
+        self.assertEqual(self.data["name"], "perseon-claude-plugins")
         self.assertTrue(self.data.get("owner", {}).get("name"))
         self.assertIsInstance(self.data["plugins"], list)
         self.assertGreaterEqual(len(self.data["plugins"]), 1)
