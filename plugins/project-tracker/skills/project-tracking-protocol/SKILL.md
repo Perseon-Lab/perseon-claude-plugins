@@ -9,8 +9,6 @@ tags:
   - progress-md
   - scaffold
   - project-tracker-app
-related_skills:
-  - project-tracker-operations
 ---
 
 # Project Tracking Protocol

@@ -10,8 +10,6 @@ license: MIT
 tags:
   - project-tracker
   - phase-close
-related_skills:
-  - project-tracking-protocol
 ---
 
 # Close a phase

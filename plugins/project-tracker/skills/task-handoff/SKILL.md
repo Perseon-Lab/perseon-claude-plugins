@@ -9,9 +9,6 @@ tags:
   - project-tracker
   - subagents
   - handoff
-related_skills:
-  - project-tracking-protocol
-  - delegate
 ---
 
 # Task Handoff

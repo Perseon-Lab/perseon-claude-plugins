@@ -11,9 +11,6 @@ tags:
   - project-tracker
   - subagents
   - delegation
-related_skills:
-  - task-handoff
-  - next
 ---
 
 # Delegate a tracked task
