@@ -19,6 +19,7 @@ Every mode except serving performs its action and exits.
 | `--into DIR` | Target root for `--new-project`. Default: the saved projects folder (fallback: a sibling `projects/` folder). Created if missing. |
 | `--name N` `--owner W` `--mission T` `--kanban ID` | Values for the scaffold's `{{PROJECT_NAME}}`, `{{OWNER}}`, `{{ONE_LINE_MISSION}}`, `{{KANBAN_ID}}` slots. `{{PROJECT_NAME}}` falls back to the slug; unfilled slots stay as visible markers. |
 | `--validate PATH` | Lint a `PROGRESS.md`, or every tracker in a folder (skip list applies). Prints findings and a summary. Exit `0` clean or info only; `1` on any error or warning. See [TRACKER-FORMAT.md](TRACKER-FORMAT.md) for the rule table. |
+| `--report [PATH]` | Print the live parse as JSON — `{"projects": [...]}` with each project's summary row plus absolute `path`/`tracker`, every task (`state`, `text`, `section`) and the full change log, newest first. No PATH: every project in the scan roots (honours `--root`/`--add`); PATH: one `PROGRESS.md` or a folder of projects. Read-only; exits. The plugin's commands and agents read trackers through it. |
 | `--root DIR` | Serve exactly these roots this session — no saved default, no linked folders, no machine registry. Repeatable. Use for demos and CI. |
 | `--add DIR` | Extra scan root for this session, on top of the default scan. Repeatable. |
 

@@ -101,8 +101,11 @@ ARTIFACT_TYPES = {".html": "text/html; charset=utf-8", ".htm": "text/html; chars
                   ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
                   ".ods": "application/vnd.oasis.opendocument.spreadsheet",
                   ".odt": "application/vnd.oasis.opendocument.text"}
-ARTIFACT_SKIP_DIRS = {".git", "node_modules", "_scratch", "__pycache__"}
-MAX_ARTIFACTS = 24
+ARTIFACT_SKIP_DIRS = {".git", "node_modules", "__pycache__"}
+ARTIFACT_DEMOTED_DIRS = {"qa", "evidence", "_scratch"}
+ARTIFACT_OUTPUT_DIRS = {"production", "exports", "manuscript"}
+ARTIFACT_NON_OUTPUT_DIRS = {"images", "src"}
+MAX_ARTIFACTS = 36
 
 
 # ---------- tracker parsing (live, on every request) ----------
@@ -275,6 +278,25 @@ def status_date(folder: Path) -> str:
     return ""
 
 
+def artifact_rank(rel: Path) -> int:
+    """Rank true deliverables before support files, then QA evidence.
+
+    A QA/evidence/scratch directory can appear anywhere below an output folder,
+    so the entire relative path is inspected rather than its first segment.
+    Renderer source files are support material, not a published output.
+    """
+    directories = rel.parts[:-1]
+    in_review_or_research = bool(directories and directories[0] in {"review", "research"})
+    if any(part in ARTIFACT_DEMOTED_DIRS for part in directories):
+        return 1 if in_review_or_research else 3
+    if in_review_or_research:
+        return 1
+    if not directories or (directories[0] in ARTIFACT_OUTPUT_DIRS
+                           and not any(part in ARTIFACT_NON_OUTPUT_DIRS for part in directories)):
+        return 0
+    return 2
+
+
 def list_artifacts(folder: Path) -> list[dict]:
     out: list[dict] = []
     for path in folder.rglob("*"):
@@ -287,8 +309,10 @@ def list_artifacts(folder: Path) -> list[dict]:
             st = path.stat()
         except OSError:
             continue
-        out.append({"path": str(rel), "abs": str(path), "bytes": st.st_size, "mtime": st.st_mtime})
-    out.sort(key=lambda a: -a["mtime"])  # newest artefacts first
+        out.append({"path": str(rel), "abs": str(path), "bytes": st.st_size,
+                    "mtime": st.st_mtime, "rank": artifact_rank(rel)})
+    # Keep newest-first ordering within each display group.
+    out.sort(key=lambda a: (a["rank"], -a["mtime"]))
     return [{k: a[k] for k in ("path", "abs", "bytes")} for a in out[:MAX_ARTIFACTS]]
 
 
@@ -417,6 +441,32 @@ def projects_summary() -> list[dict]:
                          "blockers": [], "owner": "", "stage": "", "status_date": "",
                          "last_change": "", "next_preview": ""})
     return rows
+
+
+def trackers_under(target: Path) -> list[Path]:
+    """A PROGRESS.md file, or every tracker in a folder (skip list and dot-folders apply)."""
+    if target.is_dir():
+        return sorted(p for p in target.rglob("PROGRESS.md")
+                      if not any(part in SKIP_DIRS or part.startswith(".")
+                                 for part in p.relative_to(target).parts[:-1]))
+    if target.is_file():
+        return [target]
+    raise FileNotFoundError(f"{target} is not a PROGRESS.md file or a folder of projects")
+
+
+def project_report(md: Path) -> dict:
+    """The live parse of one tracker for agents and scripts (--report): the summary row
+    plus absolute paths, every task and the full change log. Read-only."""
+    try:
+        row = project_row(md)
+        p = parse_tracker(md)
+        row["tasks"] = p["tasks"]
+        row["changelog"] = p["changelog"]
+    except Exception as err:  # one broken tracker must not sink the report
+        row = {"slug": md.parent.name, "title": md.parent.name, "error": str(err)}
+    row["path"] = str(md.parent)
+    row["tracker"] = str(md)
+    return row
 
 
 def find_tracker(slug: str) -> Path | None:
@@ -647,6 +697,10 @@ def main() -> None:
                     help="lint a PROGRESS.md file, or every tracker in a folder, against the "
                          "tracker protocol (evidence on [x], dates on [~], owners on [-], "
                          "change-log shapes); exits non-zero when errors or warnings are found")
+    ap.add_argument("--report", nargs="?", const="", metavar="PATH",
+                    help="print the live parse as JSON (projects, tasks, blockers, full change "
+                         "log) for every tracked project, or for one PROGRESS.md or folder; "
+                         "read-only, then exit without serving")
     ap.add_argument("--new-project", metavar="SLUG",
                     help="build a new project folder from the bundled template/scaffold/ "
                          "into the target root (see --into), fill the placeholders given "
@@ -673,15 +727,10 @@ def main() -> None:
         print("The app scans it on every start; change it any time with --set-default-root.")
         return
     if args.validate:
-        target = Path(args.validate).expanduser().resolve()
-        if target.is_dir():
-            trackers = sorted(p for p in target.rglob("PROGRESS.md")
-                              if not any(part in SKIP_DIRS or part.startswith(".")
-                                         for part in p.relative_to(target).parts[:-1]))
-        elif target.is_file():
-            trackers = [target]
-        else:
-            sys.exit(f"error: {target} is not a PROGRESS.md file or a folder of projects")
+        try:
+            trackers = trackers_under(Path(args.validate).expanduser().resolve())
+        except FileNotFoundError as err:
+            sys.exit(f"error: {err}")
         errors = warns = 0
         for t in trackers:
             findings = lint_tracker(t)
@@ -692,6 +741,14 @@ def main() -> None:
             warns += sum(f["severity"] == "warn" for f in findings)
         print(f"{len(trackers)} tracker(s) checked: {errors} error(s), {warns} warning(s)")
         sys.exit(1 if (errors or warns) else 0)
+    if args.report is not None:
+        try:
+            trackers = (trackers_under(Path(args.report).expanduser().resolve()) if args.report
+                        else collect_roots(scan_roots()))
+        except FileNotFoundError as err:
+            sys.exit(f"error: {err}")
+        print(json.dumps({"projects": [project_report(t) for t in trackers]}, indent=1))
+        return
     if args.new_project:
         into = Path(args.into).expanduser().resolve() if args.into else default_scan_root()
         try:

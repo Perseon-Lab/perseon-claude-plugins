@@ -17,6 +17,19 @@ SKILLS = {
     "project-tracker-operations": REPO / "skills" / "project-tracker-operations" / "SKILL.md",
 }
 SYMLINKS = [REPO / ".claude" / "skills" / name for name in SKILLS]
+# Slash commands ship as skills (/project-tracker:<name>). They are deliberately NOT
+# symlinked into .claude/skills: bare names like `status` would collide with built-ins.
+COMMANDS = ["status", "next", "delegate", "plan", "log", "close-phase", "new-project", "digest"]
+WRITING_COMMANDS = {"delegate", "plan", "log", "close-phase", "new-project"}
+AGENTS = ["researcher", "writer", "builder", "reviewer", "tracker-keeper"]
+# Fields Claude Code silently ignores on plugin agents — shipping one is a silent no-op.
+IGNORED_AGENT_FIELDS = ("permissionMode:", "hooks:", "mcpServers:", "initialPrompt:")
+
+
+def frontmatter(path: Path) -> str:
+    text = path.read_text(encoding="utf-8")
+    assert text.startswith("---"), f"{path} must open with frontmatter"
+    return text.split("---", 2)[1]
 
 
 class PluginPackageTests(unittest.TestCase):
@@ -48,6 +61,36 @@ class PluginPackageTests(unittest.TestCase):
             self.assertEqual(link.resolve(), SKILLS[name].resolve().parent)
             through = (link / "SKILL.md").read_text(encoding="utf-8")  # reads through the link
             self.assertTrue(through.startswith("---"))
+
+    def test_command_skills_exist_and_writers_are_user_only(self):
+        for name in COMMANDS:
+            fm = frontmatter(REPO / "skills" / name / "SKILL.md")
+            self.assertIn(f"name: {name}", fm)
+            self.assertIn("description:", fm)
+            self.assertIn("${CLAUDE_PLUGIN_ROOT}/serve.py", fm, f"{name}: allowed-tools must pin the bundled serve.py")
+            user_only = "disable-model-invocation: true" in fm
+            self.assertEqual(user_only, name in WRITING_COMMANDS,
+                             f"{name}: only commands that write trackers are user-only")
+            self.assertFalse((REPO / ".claude" / "skills" / name).exists(),
+                             f"{name}: command skills must not be exposed repo-locally")
+
+    def test_handoff_skill_is_agent_facing(self):
+        fm = frontmatter(REPO / "skills" / "task-handoff" / "SKILL.md")
+        self.assertIn("name: task-handoff", fm)
+        self.assertIn("user-invocable: false", fm)
+
+    def test_agents_carry_memory_handoff_and_no_spawning(self):
+        for name in AGENTS:
+            fm = frontmatter(REPO / "agents" / f"{name}.md")
+            self.assertIn(f"name: {name}", fm)
+            self.assertIn("memory: project", fm, f"{name}: agents keep project-scoped memory")
+            self.assertRegex(fm, r"disallowedTools:.*\bAgent\b", f"{name}: workers must not spawn agents")
+            self.assertIn("project-tracker:task-handoff", fm, f"{name}: must preload the handoff contract")
+            self.assertIn("project-tracker:project-tracking-protocol", fm)
+            for field in IGNORED_AGENT_FIELDS:
+                self.assertNotIn(field, fm, f"{name}: {field} is ignored on plugin agents")
+        for path in (REPO / "agents").glob("*.md"):
+            self.assertIn(path.stem, AGENTS, f"unexpected agent file {path.name}; add it to AGENTS")
 
 
 if __name__ == "__main__":

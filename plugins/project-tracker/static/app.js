@@ -10,6 +10,7 @@ const MARK = {done:"[x]", wip:"[~]", open:"[ ]", blocked:"[-]"};
 const LABEL = {done:"done", wip:"in progress", open:"open", blocked:"blocked"};
 const KEYS = ["done","wip","open","blocked"];
 const state = {projects:[], query:"", filter:"all", slug:null};
+let detailView = "tasks"; // Tasks/Artifacts toggle: Refresh keeps it, opening a different page resets it
 
 const artIcoSvg = {
   html: '<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.5 4.5-3 3.5 3 3.5M10.5 4.5l3 3.5-3 3.5"/></svg>',
@@ -75,6 +76,7 @@ const ico = {
   back:'<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 3.5 5 8l4.5 4.5"/></svg>',
   chevR:'<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 3.5 11 8l-4.5 4.5"/></svg>',
   chevL:'<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 3.5 5 8l4.5 4.5"/></svg>',
+  group:'<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.75" y="3" width="10.5" height="4" rx="1.2"/><path d="M5 10h6M5 12.5h3.5"/></svg>',
   log:'<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.75" y="2.25" width="10.5" height="11.5" rx="1.5"/><path d="M5.25 5.5h5.5M5.25 8h5.5M5.25 10.5h3.5"/></svg>',
   plus:'<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>',
   x:'<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg>'
@@ -141,7 +143,10 @@ function renderMain(){
   const t = {done:0, wip:0, open:0, blocked:0};
   for(const p of state.projects){ const c = counts(p); for(const k of KEYS) t[k] += c[k]; }
   m.innerHTML = `
-    <div class="hero"><h1>Projects</h1><p>Live from every PROGRESS.md tracker · ${state.projects.length} tracked</p></div>
+    <div class="hero">
+      <div class="hero-txt"><h1>Projects</h1><p>Live from every PROGRESS.md tracker · ${state.projects.length} tracked</p></div>
+      <button id="refresh-dash" class="ghost">${ico.refresh} Refresh</button>
+    </div>
     <div class="pills">${KEYS.map(k => `<span class="pill"><b>${t[k]}</b>${LABEL[k]}</span>`).join("")}</div>
     <div class="chips" role="group">
       ${[["all","All"],["attention","Needs attention"],["active","Active"],["quiet","Clear"]].map(([v,l]) =>
@@ -149,6 +154,7 @@ function renderMain(){
     </div>
     <div class="grid">${list.map(card).join("") || '<p class="empty">Nothing matches this filter.</p>'}</div>`;
   m.querySelectorAll(".chip").forEach(b => b.onclick = () => { state.filter = b.dataset.filter; renderMain(); });
+  $("#refresh-dash").onclick = loadAll;
 }
 
 function decRows(title, rows){
@@ -176,9 +182,9 @@ async function renderDetail(m){
     if(g && g.section === t.section) g.items.push(t); else groups.push({section: t.section, items:[t]});
   }
   let filter = null; // status filter driven by the badge buttons; local so navigation resets it
-  let view = "tasks"; // header toggle: tasks or artifacts
   let artSort = "newest"; // artifacts sort: newest (server order) / oldest / name
   let artTypeFilter = null; // file-type filter chip in the artifacts view
+  let artGroup = true; // grouping on by default; local so navigation resets it
   const badgeBtns = () => `<span class="badges">${KEYS.map(k =>
     `<button class="badge ${k}${filter === k ? " on" : ""}" data-state="${k}" aria-pressed="${filter === k}" ${c[k] ? `title="Show only ${LABEL[k]} tasks"` : "disabled"}>${c[k]} ${LABEL[k]}</button>`).join("")}</span>`;
   const typeChips = () => {
@@ -204,9 +210,23 @@ async function renderDetail(m){
     if(artSort === "oldest") order.reverse();
     else if(artSort === "name") order.sort((x, y) =>
       arts[x].path.split("/").pop().toLowerCase().localeCompare(arts[y].path.split("/").pop().toLowerCase()));
+    const groupsHtml = order.length ? (() => {
+      if(!artGroup) return `<div class="art-grid">${order.map(i => artChip(slug, arts[i], i)).join("")}</div>`;
+      const buckets = new Map();
+      for(const i of order){
+        const seg = arts[i].path.includes("/") ? arts[i].path.split("/")[0] : "Project root";
+        if(!buckets.has(seg)) buckets.set(seg, []);
+        buckets.get(seg).push(i);
+      }
+      const names = [...buckets.keys()].sort((a, b) => a === "Project root" ? -1 : b === "Project root" ? 1 : a.localeCompare(b));
+      return names.map(n =>
+        `<div class="art-group"><h3>${esc(n)}<span>${buckets.get(n).length}</span></h3><div class="art-grid">${buckets.get(n).map(i => artChip(slug, arts[i], i)).join("")}</div></div>`).join("");
+    })() : "";
     const artsHtml = order.length
-      ? `<section class="artefacts"><div class="sec-head"><h2>Artifacts</h2><div class="view-toggle sort-group">${["newest", "oldest", "name"].map(s =>
-          `<button class="vt-btn${artSort === s ? " on" : ""}" data-sort="${s}" aria-pressed="${artSort === s}">${s[0].toUpperCase() + s.slice(1)}</button>`).join("")}</div></div><div class="art-grid">${order.map(i => artChip(slug, arts[i], i)).join("")}</div></section>`
+      ? `<section class="artefacts"><div class="sec-head"><h2>Artifacts</h2><div class="sec-tools">
+          <div class="view-toggle group-toggle"><button class="vt-btn${artGroup ? " on" : ""}" data-group aria-pressed="${artGroup}" title="Group artifacts by folder" aria-label="Group artifacts by folder">${ico.group}</button></div>
+          <div class="view-toggle sort-group">${["newest", "oldest", "name"].map(s =>
+          `<button class="vt-btn${artSort === s ? " on" : ""}" data-sort="${s}" aria-pressed="${artSort === s}">${s[0].toUpperCase() + s.slice(1)}</button>`).join("")}</div></div></div>${groupsHtml}</section>`
       : `<section class="artefacts"><h2>Artifacts</h2><p class="empty">${artTypeFilter ? "No " + artTypeFilter.toUpperCase() + " artifacts in this project." : "No artifacts in this project yet."}</p></section>`;
     m.innerHTML = `
     <div class="detail-grid${railOpen ? "" : " rail-hidden"}">
@@ -216,16 +236,16 @@ async function renderDetail(m){
         <div class="hero">
           <div class="hero-txt"><h1>${esc(d.title)}</h1>
             <p><span class="path">${esc(d.folder)}</span>${d.owner ? ` · Owner ${esc(d.owner)}` : ""}${d.stage ? ` · ${esc(d.stage)}` : ""}${d.status_date ? ` · status ${esc(d.status_date)}` : ""}${d.last_change ? ` · last tracker change ${esc(d.last_change)}` : ""}</p>
-            <div class="hero-badges">${view === "artifacts" ? typeChips() : badgeBtns()}</div></div>
+            <div class="hero-badges">${detailView === "artifacts" ? typeChips() : badgeBtns()}</div></div>
           <div class="hero-actions">
             <div class="view-toggle" role="tablist" aria-label="Project view">
-              <button class="vt-btn${view === "tasks" ? " on" : ""}" data-view="tasks" role="tab" aria-selected="${view === "tasks"}">Tasks</button>
-              <button class="vt-btn${view === "artifacts" ? " on" : ""}" data-view="artifacts" role="tab" aria-selected="${view === "artifacts"}">Artifacts</button>
+              <button class="vt-btn${detailView === "tasks" ? " on" : ""}" data-view="tasks" role="tab" aria-selected="${detailView === "tasks"}">Tasks</button>
+              <button class="vt-btn${detailView === "artifacts" ? " on" : ""}" data-view="artifacts" role="tab" aria-selected="${detailView === "artifacts"}">Artifacts</button>
             </div>
             ${railOpen ? "" : `<button id="rail-expand" class="ghost sm" title="Show change log" aria-label="Show change log" aria-expanded="false" aria-controls="log-feed">${ico.log}</button>`}
           </div>
         </div>
-        ${view === "artifacts" ? artsHtml : tasksHtml}
+        ${detailView === "artifacts" ? artsHtml : tasksHtml}
       </div>
       <aside class="log-rail">
         <div class="rail-head"><h2>Change log</h2><button id="rail-toggle" class="ghost sm" title="Collapse change log" aria-label="Collapse change log" aria-expanded="true" aria-controls="log-feed">${ico.chevR}</button></div>
@@ -234,8 +254,10 @@ async function renderDetail(m){
         : '<p class="empty">No change log entries yet.</p>'}
       </aside>
     </div>`;
-    m.querySelectorAll(".vt-btn[data-view]").forEach(b => b.onclick = () => { view = b.dataset.view; paint(); });
+    m.querySelectorAll(".vt-btn[data-view]").forEach(b => b.onclick = () => { detailView = b.dataset.view; paint(); });
     m.querySelectorAll(".sort-group .vt-btn").forEach(b => b.onclick = () => { artSort = b.dataset.sort; paint(); });
+    const groupBtn = m.querySelector(".group-toggle .vt-btn");
+    if(groupBtn) groupBtn.onclick = () => { artGroup = !artGroup; paint(); };
     m.querySelectorAll(".badges .badge[data-state]").forEach(b => b.onclick = () => {
       filter = filter === b.dataset.state ? null : b.dataset.state;
       paint();
@@ -265,8 +287,9 @@ async function renderDetail(m){
 }
 
 function route(){
-  state.slug = location.hash.startsWith("#/") && location.hash.length > 2 ? decodeURIComponent(location.hash.slice(2)) : null;
-  document.body.classList.toggle("detail-open", !!state.slug); // detail pages run full width
+  const slug = location.hash.startsWith("#/") && location.hash.length > 2 ? decodeURIComponent(location.hash.slice(2)) : null;
+  if(slug !== state.slug) detailView = "tasks"; // navigating to a different page starts on tasks
+  state.slug = slug;
   renderSidebar();
   renderMain();
 }

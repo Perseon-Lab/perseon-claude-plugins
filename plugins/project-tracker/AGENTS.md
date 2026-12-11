@@ -57,8 +57,11 @@ template/           # the project scaffold (--new-project copies template/scaffo
 demo/               # three fictional projects behind --root demo; must pass --validate
 docs/               # GUIDE, REFERENCE, TRACKER-FORMAT, SCAFFOLDING, PLUGIN, ALWAYS-ON
 deploy/             # always-on artifacts: systemd unit, digest-pinned Dockerfile, compose
-skills/                  # two bundled Claude Code skills — project-tracking-protocol (process) +
-                         # project-tracker-operations (app ops); sanitised public variants
+skills/                  # bundled Claude Code skills — project-tracking-protocol (process) +
+                         # project-tracker-operations (app ops), sanitised public variants;
+                         # task-handoff (agent contract) + 8 slash commands (status, next, …)
+agents/                  # five plugin subagents (researcher, writer, builder, reviewer,
+                         # tracker-keeper); project memory, never edit PROGRESS.md themselves
 .claude-plugin/     # plugin manifest + listing icon (icon.png is permanent once published)
 planning/           # sanitisation ledger — the only place internal specifics may live
 screenshots/        # webp captures of demo data only; see its README

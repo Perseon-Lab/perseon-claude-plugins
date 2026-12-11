@@ -278,12 +278,54 @@ class TestArtifacts(TempRootTestCase):
         folder = self.project("capped").parent
         for i in range(serve.MAX_ARTIFACTS + 5):
             write(folder / f"out-{i:02d}.pdf", "x")
-        write(folder / "_scratch" / "junk.pdf", "x")
         write(folder / ".hidden" / "junk.pdf", "x")
         write(folder / "node_modules" / "junk.pdf", "x")
         arts = serve.list_artifacts(folder)
+        self.assertEqual(serve.MAX_ARTIFACTS, 36)
         self.assertEqual(len(arts), serve.MAX_ARTIFACTS)
         self.assertTrue(all(a["path"].startswith("out-") for a in arts))
+
+    def test_true_outputs_rank_above_newer_qa_evidence_and_scratch(self):
+        folder = self.project("ranked").parent
+        older = time.time() - 60
+        paths = [
+            "production/volume-1.pdf",
+            "production/gumroad-assets/final-cover.png",
+            "exports/storefront.png",
+            "manuscript/complete.pdf",
+            "root-output.png",
+        ]
+        for item in paths:
+            path = write(folder / item, "output")
+            import os
+            os.utime(path, (older, older))
+        for item in ("production/gumroad-assets/qa/check.png",
+                     "exports/evidence/proof.pdf", "review/_scratch/work.png"):
+            write(folder / item, "support")
+
+        arts = serve.list_artifacts(folder)
+        listed = [a["path"] for a in arts]
+        self.assertEqual(set(listed[:5]), set(paths))
+        self.assertEqual(set(listed[5:]), {
+            "production/gumroad-assets/qa/check.png",
+            "exports/evidence/proof.pdf",
+            "review/_scratch/work.png",
+        })
+
+    def test_review_and_research_rank_above_renderer_source(self):
+        folder = self.project("support-order").parent
+        oldest = time.time() - 120
+        for item in ("review/sign-off.pdf", "research/source-image.png"):
+            path = write(folder / item, "support")
+            import os
+            os.utime(path, (oldest, oldest))
+        write(folder / "production/gumroad-assets/src/render.html", "renderer")
+
+        paths = [a["path"] for a in serve.list_artifacts(folder)]
+        self.assertLess(paths.index("review/sign-off.pdf"),
+                        paths.index("production/gumroad-assets/src/render.html"))
+        self.assertLess(paths.index("research/source-image.png"),
+                        paths.index("production/gumroad-assets/src/render.html"))
 
 
 class TestProjectRow(TempRootTestCase):

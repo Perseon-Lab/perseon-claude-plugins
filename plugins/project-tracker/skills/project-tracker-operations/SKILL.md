@@ -46,6 +46,8 @@ node --check static/app.js                  # when the frontend changed
 python3 serve.py --validate demo            # protocol lint over the shipped demo trackers; CI gates on this
 ```
 
+Read trackers as data with `python3 serve.py --report [PATH]`: the same live parse the dashboard uses, as JSON (every task, blockers, full change log, absolute paths). It's read-only. The plugin's slash commands and agents use it instead of re-reading every tracker by hand.
+
 Validate after editing any tracker: `python3 serve.py --validate PATH` (a `PROGRESS.md` file, or a folder of projects) checks named evidence on `[x]`, name + date on `[~]`, a decision owner on `[-]`, change-log shapes, frontmatter and title presence. Errors and warnings exit non-zero — safe to gate scripts and hooks on; info notes never fail.
 
 Serve: `python3 serve.py` (loopback — answers only locally opened pages) or `python3 serve.py --host <address>` for a trusted network (there is no authentication; see SECURITY.md). Restart by killing the listener and starting again — a change is not landed until the restarted process serves it.

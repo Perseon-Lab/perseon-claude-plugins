@@ -70,7 +70,7 @@ html.nav-hidden main{margin-left:0}
 #nav-expand{position:fixed;top:14px;left:14px;z-index:40;display:none}
 html.nav-hidden #nav-expand{display:inline-flex}
 
-main{margin-left:var(--side,250px);padding:36px 40px 110px;max-width:1100px}
+main{margin-left:var(--side,250px);padding:24px 40px 110px}
 .topline{display:flex;justify-content:space-between;align-items:center;margin-bottom:26px}
 .back{display:inline-flex;align-items:center;gap:7px;color:var(--text-muted);text-decoration:none;font-weight:600;font-size:13.5px}
 .back:hover{color:var(--text-main)}
@@ -133,6 +133,12 @@ section>h2 .muted{font-size:12.5px;color:var(--text-muted);font-weight:600;margi
 .sec-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
 .sec-head h2{margin:0}
 .sort-group .vt-btn{padding:6px 12px;font-size:12px}
+.sec-tools{display:flex;gap:10px;align-items:stretch}
+.group-toggle .vt-btn{padding:6px 7px;border-radius:var(--radius-sm);display:grid;place-items:center;line-height:0}
+.art-group{margin-bottom:20px}
+.art-group:last-child{margin-bottom:0}
+.art-group h3{display:flex;align-items:baseline;gap:8px;margin:0 0 10px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text-muted)}
+.art-group h3 span{font-weight:600;color:var(--text-dim)}
 .art-grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
 .art-chip{display:flex;flex-direction:column;gap:8px;align-items:stretch;text-align:left;padding:8px;background:var(--bg-card);border:1px solid var(--border-subtle);border-radius:var(--radius);cursor:pointer}
 .art-chip:hover{border-color:var(--accent)}
@@ -159,7 +165,6 @@ section>h2{font-size:20px;font-weight:750;letter-spacing:-.01em;margin:0 0 12px}
 .blockers h3{margin:0 0 6px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--err)}
 
 /* Project page: content left, change log rail down the right */
-body.detail-open main{max-width:none}
 .detail-grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:38px;align-items:start}
 .detail-main{min-width:0}
 .log-rail{position:sticky;top:24px;background:var(--bg-rail-2);border:1px solid var(--border-subtle);border-radius:var(--radius-lg);padding:16px 16px 10px}

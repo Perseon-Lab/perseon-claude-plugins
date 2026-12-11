@@ -51,6 +51,14 @@ All screenshots render the fictional projects shipped in [`demo/`](demo/). Nothi
 
 ## Quick start
 
+Install as a Claude Code plugin (one step on Claude Code 2.1.275 or later):
+
+```text
+/plugin install project-tracker --marketplace Perseon-Lab/perseon-claude-plugins
+```
+
+Or run it directly:
+
 ```bash
 git clone https://github.com/Perseon-Lab/project-tracker.git
 cd project-tracker
@@ -131,7 +139,7 @@ Serving is traversal-proof and type-restricted. HTML/SVG previews run in a CSP-s
 | [docs/REFERENCE.md](docs/REFERENCE.md) | Every flag, the scan rules, `roots.json`, the HTTP API, security model |
 | [docs/TRACKER-FORMAT.md](docs/TRACKER-FORMAT.md) | The `PROGRESS.md` protocol: task states, change-log formats, validation rules |
 | [docs/SCAFFOLDING.md](docs/SCAFFOLDING.md) | Starting projects: `--new-project`, placeholders, the template layout |
-| [docs/PLUGIN.md](docs/PLUGIN.md) | The Claude Code plugin: what it bundles, how to load it |
+| [docs/PLUGIN.md](docs/PLUGIN.md) | The Claude Code plugin: skills, slash commands, the five project agents and their memory, how to load it |
 | [docs/ALWAYS-ON.md](docs/ALWAYS-ON.md) | Running the dashboard as a permanent service: systemd or Docker, with the security defaults |
 
 Coding agents: start with [AGENTS.md](AGENTS.md) — one file for every agent, with setup and contribution rules.
@@ -144,6 +152,7 @@ Coding agents: start with [AGENTS.md](AGENTS.md) — one file for every agent, w
 | `--port N` | Port (default `4720`) |
 | `--set-default-root DIR` | Save your projects folder (created if needed) to the registry; scans it on every start; then exits |
 | `--validate PATH` | Lint a `PROGRESS.md`, or every tracker in a folder, against the tracker protocol; exits non-zero on errors or warnings (CI-gated on `demo`) |
+| `--report [PATH]` | Print the live parse (projects, tasks, blockers, full change log) as JSON for every tracked project, or one tracker/folder; read-only, then exits |
 | `--new-project SLUG` | Build a new project folder from the bundled `template/scaffold/`, fill the placeholders given, then exit |
 | `--into DIR` | Target root for `--new-project` (default: the saved projects folder) |
 | `--name N` / `--owner W` / `--mission T` / `--kanban ID` | Values for the scaffold's `{{PLACEHOLDER}}` slots (date is always filled) |
