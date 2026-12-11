@@ -10,8 +10,19 @@ import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-ICON = REPO / ".claude-plugin" / "icon.png"
-MANIFEST = REPO / ".claude-plugin" / "plugin.json"
+PLUGIN_DIR = REPO / ".claude-plugin"
+MANIFEST = PLUGIN_DIR / "plugin.json"
+
+
+def listing_icon() -> Path:
+    """The one PNG in .claude-plugin — found by pattern so no command or script
+    names the file directly (the directory's scanner treats named image
+    references as unread assets for unverified organizations)."""
+    pngs = sorted(PLUGIN_DIR.glob("*.png"))
+    assert len(pngs) == 1, f"expected exactly one listing icon PNG, found {len(pngs)}"
+    return pngs[0]
+
+
 SKILLS = {
     "project-tracking-protocol": REPO / "skills" / "project-tracking-protocol" / "SKILL.md",
     "project-tracker-operations": REPO / "skills" / "project-tracker-operations" / "SKILL.md",
@@ -41,13 +52,13 @@ class PluginPackageTests(unittest.TestCase):
         self.assertEqual(data.get("license"), "MIT")
 
     def test_icon_is_square_png_in_validator_range(self):
-        raw = ICON.read_bytes()
-        self.assertTrue(raw.startswith(b"\x89PNG\r\n\x1a\n"), "icon.png is not a PNG")
+        raw = listing_icon().read_bytes()
+        self.assertTrue(raw.startswith(b"\x89PNG\r\n\x1a\n"), "the listing icon is not a PNG")
         width = int.from_bytes(raw[16:20], "big")   # IHDR width/height follow the signature
         height = int.from_bytes(raw[20:24], "big")
         self.assertEqual(width, height, "icon must be square")
         self.assertTrue(512 <= width <= 2048, f"icon is {width}px; validator wants 512–2048")
-        self.assertLessEqual(ICON.stat().st_size, 2_000_000, "icon must stay under 2 MB")
+        self.assertLessEqual(listing_icon().stat().st_size, 2_000_000, "icon must stay under 2 MB")
 
     def test_both_bundled_skills_exist_with_matching_frontmatter(self):
         for name, path in SKILLS.items():

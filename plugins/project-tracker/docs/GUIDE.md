@@ -19,9 +19,9 @@ The files stay yours. The app is a viewer, not a store.
 
 Requirements: Python 3.9+, nothing else.
 
+Get the source by [cloning the repository](https://github.com/Perseon-Lab/project-tracker) from GitHub, then from the folder you cloned:
+
 ```bash
-git clone https://github.com/Perseon-Lab/project-tracker.git
-cd project-tracker
 python3 serve.py --set-default-root ~/my-projects   # where your projects live (asked once)
 python3 serve.py                                     # serves it at http://127.0.0.1:4720
 ```

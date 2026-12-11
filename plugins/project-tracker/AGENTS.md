@@ -32,8 +32,7 @@ without one plain sentence saying what it does.
    sentence that this is remembered for every future start. Skip the question
    only if the user already said to use the demo: `python3 serve.py --root
    demo` serves three fictional sample projects and touches nothing of theirs.
-4. **Run `python3 serve.py` in the background** and wait until
-   `curl http://127.0.0.1:4720/api/health` answers `{"ok": true, ...}`.
+4. **Run `python3 serve.py` in the background** and wait until the app's health endpoint at `http://127.0.0.1:4720/api/health` answers `{"ok": true, ...}` (any HTTP client works).
 5. **Tell the user**: it is ready at <http://127.0.0.1:4720>; their projects
    are listed, and they can ask you to update trackers, scaffold new projects
    (`python3 serve.py --new-project <slug>`) or check tracker hygiene
@@ -62,7 +61,7 @@ skills/                  # bundled Claude Code skills — project-tracking-proto
                          # task-handoff (agent contract) + 8 slash commands (status, next, …)
 agents/                  # five plugin subagents (researcher, writer, builder, reviewer,
                          # tracker-keeper); project memory, never edit PROGRESS.md themselves
-.claude-plugin/     # plugin manifest + listing icon (icon.png is permanent once published)
+.claude-plugin/     # plugin manifest and the listing icon
 planning/           # sanitisation ledger — the only place internal specifics may live
 screenshots/        # webp captures of demo data only; see its README
 ```

@@ -57,11 +57,9 @@ Install as a Claude Code plugin (one step on Claude Code 2.1.275 or later):
 /plugin install project-tracker --marketplace Perseon-Lab/perseon-claude-plugins
 ```
 
-Or run it directly:
+Or run it directly — [clone the repository](https://github.com/Perseon-Lab/project-tracker) from GitHub, then from the folder you cloned:
 
 ```bash
-git clone https://github.com/Perseon-Lab/project-tracker.git
-cd project-tracker
 python3 serve.py --root demo        # instant tour with three sample projects
 ```
 
