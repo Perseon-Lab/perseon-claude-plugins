@@ -40,7 +40,8 @@ import re
 import shutil
 import subprocess
 import sys
-from datetime import date
+import tempfile
+from datetime import date, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote
@@ -51,6 +52,9 @@ STATIC_DIR = APP_DIR / "static"
 DEFAULT_ROOT = BASE_DIR / "projects"   # fallback scan root: the sibling projects/ folder
 TEMPLATE_DIR = APP_DIR / "template"   # the bundled project template (see template/README.md)
 SCAFFOLD_DIR = TEMPLATE_DIR / "scaffold"
+AUTONOMY_TEMPLATE = APP_DIR / "skills" / "autonomous-project-management" / "assets" / "AUTONOMY.md"
+DOC_KINDS = {"vision": "VISION.md", "autonomy": "AUTONOMY.md"}
+MAX_DOC_BYTES = 200_000            # cap on an owner-editable doc read or save
 SKIP_DIRS = {".git", "_template", "_archived", "_backup", "public", "node_modules"}
 
 CLI_ROOTS: list[Path] = []          # from --add, session-only
@@ -479,6 +483,55 @@ def vision_state(folder: Path) -> str:
     return "unfilled"
 
 
+def project_heading(folder: Path) -> str:
+    """The project's display title: the README H1 when present, else the folder name."""
+    readme = folder / "README.md"
+    if readme.is_file():
+        for raw in readme.read_text(encoding="utf-8", errors="replace").splitlines():
+            if raw.startswith("# "):
+                return raw[2:].strip()
+    return folder.name
+
+
+def project_doc_path(folder: Path, kind: str) -> Path | None:
+    """Path of an owner-editable project doc (VISION.md or AUTONOMY.md).
+
+    The file must sit directly in the project folder as a regular file (or not
+    exist yet). A symlink or a directory in its place is refused so reading or
+    saving a doc can never reach outside the project folder."""
+    name = DOC_KINDS.get(kind)
+    if not name:
+        return None
+    folder = folder.resolve()
+    p = folder / name
+    if p.is_symlink() or (p.exists() and not p.is_file()):
+        return None
+    try:
+        p.resolve().relative_to(folder)
+    except (OSError, ValueError):
+        return None
+    return p
+
+
+def doc_starter(folder: Path, kind: str) -> str:
+    """A filled template for a doc the project does not have yet."""
+    template = SCAFFOLD_DIR / "VISION.md" if kind == "vision" else AUTONOMY_TEMPLATE
+    try:
+        text = template.read_text(encoding="utf-8")
+    except OSError:
+        return ""
+    fills = {
+        "{{PROJECT_NAME}}": project_heading(folder),
+        "{{OWNER}}": parse_readme(folder / "README.md")["owner"],
+        "{{CREATED_DATE}}": date.today().isoformat(),
+    }
+    if kind == "autonomy":
+        fills["YYYY-MM-DD"] = (date.today() + timedelta(days=7)).isoformat()  # the shadow period
+    for marker, value in fills.items():
+        text = text.replace(marker, value)
+    return text
+
+
 # ---------- data shaping ----------
 
 def _rel(folder: Path) -> str:
@@ -700,6 +753,22 @@ class Handler(BaseHTTPRequestHandler):
             if not md:
                 return self._json(404, {"error": "No tracked project with that name"})
             return self._json(200, {"artifacts": list_artifacts(md.parent)})
+        m = re.match(r"^/api/projects/([^/]+)/docs/(vision|autonomy)$", path)
+        if m:
+            md = find_tracker(m.group(1))
+            if not md:
+                return self._json(404, {"error": "No tracked project with that name"})
+            kind = m.group(2)
+            p = project_doc_path(md.parent, kind)
+            if p is None:
+                return self._json(400, {"error": f"{DOC_KINDS[kind]} must be a regular file in the project folder"})
+            if not p.exists():
+                return self._json(200, {"kind": kind, "filename": p.name, "exists": False,
+                                        "content": "", "starter": doc_starter(md.parent, kind)})
+            if p.stat().st_size > MAX_DOC_BYTES:
+                return self._json(413, {"error": f"{p.name} is too large to view or edit here"})
+            return self._json(200, {"kind": kind, "filename": p.name, "exists": True,
+                                    "content": p.read_text(encoding="utf-8", errors="replace")})
         m = re.match(r"^/artifact-thumb/([^/]+)/(.+)$", path)
         if m:
             return self._artifact_thumb(m.group(1), m.group(2))
@@ -723,19 +792,59 @@ class Handler(BaseHTTPRequestHandler):
             return False
         return o == (self.headers.get("Host") or "").rsplit(":", 1)[0].strip("[]").lower()
 
+    def _save_doc(self, slug: str, kind: str, data) -> None:
+        """Save VISION.md or AUTONOMY.md in a tracked project folder, atomically."""
+        md = find_tracker(slug)
+        if not md:
+            return self._json(404, {"error": "No tracked project with that name"})
+        p = project_doc_path(md.parent, kind)
+        if p is None:
+            return self._json(400, {"error": f"{DOC_KINDS[kind]} must be a regular file in the project folder"})
+        content = data.get("content") if isinstance(data, dict) else None
+        if not isinstance(content, str):
+            return self._json(400, {"error": "Send the file text as a JSON string in 'content'."})
+        if len(content.encode("utf-8")) > MAX_DOC_BYTES:
+            return self._json(413, {"error": f"{p.name} is too large to save here"})
+        text = content if not content or content.endswith("\n") else content + "\n"
+        tmp = None
+        try:
+            fd, tmp = tempfile.mkstemp(prefix=f".{p.name}.", suffix=".tmp", dir=str(p.parent))
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                fh.write(text)
+            os.replace(tmp, p)
+            tmp = None
+        except OSError as err:
+            return self._json(500, {"error": f"Could not save {p.name}: {err}"})
+        finally:
+            if tmp:
+                try:
+                    os.unlink(tmp)
+                except OSError:
+                    pass
+        return self._json(200, {"kind": kind, "filename": p.name, "exists": True,
+                                "content": text, "bytes": len(text.encode("utf-8"))})
+
     def do_POST(self) -> None:
         path = self.path.split("?", 1)[0]
-        if path not in ("/api/roots/add", "/api/roots/remove"):
+        doc = re.match(r"^/api/projects/([^/]+)/docs/(vision|autonomy)$", path)
+        if path not in ("/api/roots/add", "/api/roots/remove") and not doc:
             return self._json(404, {"error": "Not found"})
         if not self._origin_ok():
             return self._json(403, {"error": "Cross-origin writes are refused."})
-        length = int(self.headers.get("Content-Length") or 0)
-        if length > 4000:
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            return self._json(400, {"error": "Invalid Content-Length"})
+        if length > (MAX_DOC_BYTES + 4096 if doc else 4000):
             return self._json(413, {"error": "Request too large"})
         try:
             data = json.loads(self.rfile.read(length) or b"{}")
         except Exception:
             return self._json(400, {"error": "Body must be JSON"})
+        if not isinstance(data, dict):
+            return self._json(400, {"error": "Body must be a JSON object"})
+        if doc:
+            return self._save_doc(doc.group(1), doc.group(2), data)
         p = Path(str(data.get("path") or "").strip()).expanduser()
         if not p.is_absolute():
             return self._json(400, {"error": "Use an absolute folder path."})

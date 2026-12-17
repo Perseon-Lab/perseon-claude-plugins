@@ -79,7 +79,10 @@ const ico = {
   group:'<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.75" y="3" width="10.5" height="4" rx="1.2"/><path d="M5 10h6M5 12.5h3.5"/></svg>',
   log:'<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.75" y="2.25" width="10.5" height="11.5" rx="1.5"/><path d="M5.25 5.5h5.5M5.25 8h5.5M5.25 10.5h3.5"/></svg>',
   plus:'<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>',
-  x:'<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg>'
+  x:'<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg>',
+  vision:'<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.6 8s2.3-4.2 6.4-4.2S14.4 8 14.4 8s-2.3 4.2-6.4 4.2S1.6 8 1.6 8z"/><circle cx="8" cy="8" r="1.8"/></svg>',
+  autonomy:'<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4h6M11.5 4h2M2.5 8h2M7.5 8h6M2.5 12h6M11.5 12h2"/><circle cx="10" cy="4" r="1.5"/><circle cx="6" cy="8" r="1.5"/><circle cx="10" cy="12" r="1.5"/></svg>',
+  edit:'<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.1 2.6a1.6 1.6 0 0 1 2.3 2.3L6.2 12.1 3 13l.9-3.2z"/><path d="m9.9 3.8 2.3 2.3"/></svg>'
 };
 
 async function api(path){
@@ -238,6 +241,10 @@ async function renderDetail(m){
             <p><span class="path">${esc(d.folder)}</span>${d.owner ? ` · Owner ${esc(d.owner)}` : ""}${d.stage ? ` · ${esc(d.stage)}` : ""}${d.status_date ? ` · status ${esc(d.status_date)}` : ""}${d.last_change ? ` · last tracker change ${esc(d.last_change)}` : ""}</p>
             <div class="hero-badges">${detailView === "artifacts" ? typeChips() : badgeBtns()}</div></div>
           <div class="hero-actions">
+            <div class="doc-btns" role="group" aria-label="Project documents">
+              <button id="doc-vision" class="ghost sm" title="View and edit vision (VISION.md)" aria-label="View and edit vision">${ico.vision}</button>
+              <button id="doc-autonomy" class="ghost sm" title="View and edit autonomy (AUTONOMY.md)" aria-label="View and edit autonomy">${ico.autonomy}</button>
+            </div>
             <div class="view-toggle" role="tablist" aria-label="Project view">
               <button class="vt-btn${detailView === "tasks" ? " on" : ""}" data-view="tasks" role="tab" aria-selected="${detailView === "tasks"}">Tasks</button>
               <button class="vt-btn${detailView === "artifacts" ? " on" : ""}" data-view="artifacts" role="tab" aria-selected="${detailView === "artifacts"}">Artifacts</button>
@@ -281,9 +288,132 @@ async function renderDetail(m){
     const clr = m.querySelector(".badge-clear");
     if(clr) clr.onclick = () => { filter = null; paint(); };
     m.querySelectorAll(".art-chip").forEach(el => el.onclick = () => openArtifact(slug, arts[Number(el.dataset.idx)]));
+    m.querySelector("#doc-vision").onclick = () => openDoc(slug, "vision");
+    m.querySelector("#doc-autonomy").onclick = () => openDoc(slug, "autonomy");
     $("#refresh2").onclick = loadAll;
   };
   paint();
+}
+
+const DOC_LABEL = {vision: "Vision", autonomy: "Autonomy"};
+let docState = null; // open document dialog state: {slug, kind, filename, exists, content, starter, editing, busy, draft}
+
+// Safe markdown-lite for the owner docs: parse block structure on the raw text,
+// escape each text chunk first, then add only our own block and inline tags.
+// No raw HTML from a file ever reaches the DOM.
+function mdDoc(src){
+  const lines = String(src || "").replace(/\r\n?/g, "\n").split("\n");
+  const inline = s => esc(s).replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/`([^`]+)`/g, "<code>$1</code>");
+  const out = [];
+  let list = null, para = [], quote = [];
+  const flushPara = () => { if(para.length){ out.push(`<p>${para.map(inline).join("<br>")}</p>`); para = []; } };
+  const flushList = () => { if(list){ out.push(`<ul>${list.map(li => `<li>${inline(li)}</li>`).join("")}</ul>`); list = null; } };
+  const flushQuote = () => { if(quote.length){ out.push(`<blockquote>${quote.map(inline).join("<br>")}</blockquote>`); quote = []; } };
+  const flush = () => { flushPara(); flushList(); flushQuote(); };
+  for(const raw of lines){
+    const line = raw.trim();
+    if(!line){ flush(); continue; }
+    let m;
+    if((m = line.match(/^(#{1,3})\s+(.*)$/))){ flush(); out.push(`<h${m[1].length}>${inline(m[2])}</h${m[1].length}>`); continue; }
+    if((m = line.match(/^[-*+]\s+(.*)$/))){ flushPara(); flushQuote(); (list = list || []).push(m[1]); continue; }
+    if((m = line.match(/^>\s?(.*)$/))){ flushPara(); flushList(); quote.push(m[1]); continue; }
+    if(/^-{3,}$/.test(line)){ flush(); out.push("<hr>"); continue; }
+    flushList(); flushQuote(); para.push(line);
+  }
+  flush();
+  return out.join("");
+}
+
+function docControls(){
+  const editing = !!docState.editing;
+  const exists = !!(docState.exists || docState.content);
+  $("#doc-edit").hidden = editing || !exists;
+  $("#doc-cancel").hidden = !editing;
+  $("#doc-save").hidden = !editing;
+  $("#doc-save").disabled = !!docState.busy;
+}
+
+function paintDoc(){
+  const body = $("#doc-body");
+  $("#doc-file").textContent = docState.filename || "";
+  docControls();
+  if(docState.editing){
+    body.innerHTML = `<textarea id="doc-text" class="doc-edit" spellcheck="false" aria-label="${esc(DOC_LABEL[docState.kind] + " markdown")}"></textarea>`;
+    const ta = $("#doc-text");
+    ta.value = docState.draft || "";
+    ta.focus();
+    ta.addEventListener("keydown", e => {
+      if((e.metaKey || e.ctrlKey) && e.key === "Enter"){ e.preventDefault(); saveDoc(); }
+    });
+    return;
+  }
+  if(docState.exists){
+    body.innerHTML = `<div class="doc-view">${mdDoc(docState.content)}</div>`;
+    return;
+  }
+  body.innerHTML = `<div class="doc-empty"><p class="empty">No ${esc(docState.filename || "file")} in this project yet.</p>
+    <button id="doc-create" class="ghost">${ico.plus} Create from template</button></div>`;
+  $("#doc-create").onclick = () => startDocEdit(true);
+}
+
+function startDocEdit(fromTemplate){
+  if(!docState) return;
+  docState.editing = true;
+  docState.draft = fromTemplate ? (docState.starter || "") : docState.content;
+  $("#doc-error").hidden = true;
+  $("#doc-status").textContent = "";
+  paintDoc();
+}
+
+async function openDoc(slug, kind){
+  docState = {slug, kind, filename: "", exists: false, content: "", starter: "", editing: false, busy: false, draft: ""};
+  $("#doc-title").textContent = DOC_LABEL[kind];
+  $("#doc-file").textContent = "Loading…";
+  $("#doc-status").textContent = "";
+  $("#doc-error").hidden = true;
+  $("#doc-body").innerHTML = '<p class="empty">Loading…</p>';
+  $("#doc-dialog").showModal();
+  try {
+    const r = await api(`/api/projects/${encodeURIComponent(slug)}/docs/${kind}`);
+    if(!docState) return; // the dialog was closed while the request was in flight
+    docState.filename = r.filename || "";
+    docState.exists = !!r.exists;
+    docState.content = r.content || "";
+    docState.starter = r.starter || "";
+    paintDoc();
+  } catch(e){
+    if(!docState) return;
+    $("#doc-file").textContent = "";
+    $("#doc-body").innerHTML = `<p class="error">Could not load this document: ${esc(e.message)}</p>`;
+  }
+}
+
+async function saveDoc(){
+  if(!docState || docState.busy) return;
+  const ta = $("#doc-text");
+  const content = ta ? ta.value : "";
+  docState.busy = true;
+  docControls();
+  $("#doc-status").textContent = "Saving…";
+  $("#doc-error").hidden = true;
+  try {
+    const r = await post(`/api/projects/${encodeURIComponent(docState.slug)}/docs/${docState.kind}`, {content});
+    docState.exists = true;
+    docState.content = r.content ?? content;
+    docState.filename = r.filename || docState.filename;
+    docState.editing = false;
+    docState.busy = false;
+    docState.draft = "";
+    $("#doc-status").textContent = "Saved";
+    paintDoc();
+  } catch(e){
+    docState.busy = false;
+    docControls();
+    $("#doc-status").textContent = "";
+    const err = $("#doc-error");
+    err.textContent = "Could not save: " + e.message;
+    err.hidden = false;
+  }
 }
 
 function route(){
@@ -316,6 +446,27 @@ $("#roots-close").innerHTML = ico.x;
 $("#artifact-close").innerHTML = ico.x;
 $("#artifact-close").onclick = () => $("#artifact-dialog").close();
 $("#artifact-dialog").addEventListener("close", () => { $("#artifact-body").innerHTML = ""; });
+$("#doc-close").innerHTML = ico.x;
+$("#doc-edit").innerHTML = ico.edit + " Edit";
+$("#doc-edit").onclick = () => startDocEdit(false);
+$("#doc-cancel").onclick = () => {
+  if(!docState) return;
+  docState.editing = false;
+  docState.busy = false;
+  $("#doc-error").hidden = true;
+  $("#doc-status").textContent = "";
+  paintDoc();
+};
+$("#doc-save").onclick = saveDoc;
+$("#doc-close").onclick = () => $("#doc-dialog").close();
+$("#doc-dialog").addEventListener("keydown", e => {
+  if(e.key === "Escape"){ e.preventDefault(); $("#doc-dialog").close(); }
+});
+$("#doc-dialog").addEventListener("close", () => {
+  if($("#doc-dialog").open) return; // reopened before this queued close event fired
+  docState = null;
+  $("#doc-body").innerHTML = "";
+});
 $("#theme-toggle").onclick = () => {
   const light = document.documentElement.classList.toggle("theme-light");
   try{ localStorage.setItem("tracker.theme", light ? "light" : "dark"); }catch(e){}

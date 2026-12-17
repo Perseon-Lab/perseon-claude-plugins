@@ -51,6 +51,20 @@
   <div class="dlg-head"><div class="dlg-title"><h3 id="artifact-title"></h3><p class="hint" id="artifact-path"></p></div><button id="artifact-close" class="close" title="Close"></button></div>
   <div id="artifact-body"></div>
 </dialog>
+<dialog id="doc-dialog" aria-labelledby="doc-title">
+  <div class="dlg-head doc-head">
+    <div class="dlg-title"><h3 id="doc-title"></h3><p class="hint" id="doc-file"></p></div>
+    <div class="doc-tools">
+      <span id="doc-status" class="doc-status" role="status" aria-live="polite"></span>
+      <button id="doc-edit" class="ghost sm" title="Edit this file" hidden></button>
+      <button id="doc-cancel" class="ghost sm" hidden>Cancel</button>
+      <button id="doc-save" class="ghost sm primary" hidden>Save</button>
+      <button id="doc-close" class="close" title="Close" aria-label="Close"></button>
+    </div>
+  </div>
+  <p id="doc-error" class="error doc-error" role="alert" hidden></p>
+  <div id="doc-body"></div>
+</dialog>
 <script src="/static/app.js"></script>
 </body>
 </html>

@@ -39,6 +39,8 @@ No database, no sync, no build step. One Python file serves the app; the tracker
 
 As a Claude Code plugin it ships nine slash commands and five project agents that do tracked work — plus autonomous project management: point a scheduler at a project and each unattended run reads its live tracker, `VISION.md` and `AUTONOMY.md`, then does the one best next move. See [docs/AUTONOMY.md](docs/AUTONOMY.md).
 
+Each project page has two icon buttons in the header — an eye for `VISION.md` and sliders for `AUTONOMY.md` — to read and edit either owner document in place without leaving the dashboard.
+
 <a id="screenshots"></a>
 
 | Dashboard (dark) | Project detail |
@@ -170,12 +172,14 @@ The sidebar **+** button links any absolute folder path permanently. The registr
 | `GET /api/projects` | One summary row per project: title, folder, owner, stage, counts, blockers, next-task preview, last change |
 | `GET /api/projects/<slug>` | Full detail: tasks in file order, blockers, full change log, decision register |
 | `GET /api/projects/<slug>/artifacts` | Up to 24 artifact files, newest first |
+| `GET /api/projects/<slug>/docs/<kind>` | Read `VISION.md` (`kind=vision`) or `AUTONOMY.md` (`kind=autonomy`); a missing file returns `exists: false` with a filled `starter` template |
+| `POST /api/projects/<slug>/docs/<kind>` | `{content}`; saves that one document (the only project-file write surface); refuses cross-origin writes |
 | `GET /api/roots` | `{saved, cli}` scan roots |
 | `POST /api/roots/add` / `POST /api/roots/remove` | `{path}`; validates the folder holds a tracker; refuses cross-origin writes |
 
 ## Security
 
-Tracker data is read-only; the only writable surface is the folder registry. Loopback binds answer only locally opened pages (Host/Origin checked). There is no authentication: bind beyond loopback only on networks you trust, and add your own TLS and access control. See [SECURITY.md](SECURITY.md).
+Tracker data is read-only. The only other writable surface is the folder registry and the two owner documents (`VISION.md`, `AUTONOMY.md`) inside a tracked project folder. Loopback binds answer only locally opened pages (Host/Origin checked). There is no authentication: bind beyond loopback only on networks you trust, and add your own TLS and access control. See [SECURITY.md](SECURITY.md).
 
 ## Development
 
@@ -185,7 +189,7 @@ python3 -m unittest discover -s tests -v   # parser and registry contract
 node --check static/app.js                 # frontend syntax
 ```
 
-Ground rules: Python stdlib server, vanilla JS, no frameworks, no build step; tracker data stays read-only; trackers are re-parsed on every request with no caching; every string from a tracker file is escaped before it reaches `innerHTML`. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Ground rules: Python stdlib server, vanilla JS, no frameworks, no build step; tracker data stays read-only (only `VISION.md` and `AUTONOMY.md` are editable, from their project page or API); trackers are re-parsed on every request with no caching; every string from a tracker file is escaped before it reaches `innerHTML`. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## About
 

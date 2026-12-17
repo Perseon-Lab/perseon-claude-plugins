@@ -30,7 +30,7 @@ For a one-off session (demo, QA, screenshots) use `--root DIR` instead — it se
 ## Golden rules
 
 1. Zero dependencies: Python stdlib server, vanilla JS, inline SVG icons. No npm, no build step, no frameworks.
-2. Tracker data is read-only. The only writable HTTP surface is the folder registry (`POST /api/roots/add|remove` → user settings; validate absolute paths and `PROGRESS.md` presence, refuse cross-origin writes). `--new-project` and `--set-default-root` are CLI-only — never add an HTTP endpoint that writes trackers, projects or settings.
+2. Tracker data is read-only. `PROGRESS.md` and every other project file are never written over HTTP except the two owner documents, `VISION.md` and `AUTONOMY.md`, through `POST /api/projects/<slug>/docs/<kind>` (fixed names, tracked project folder, regular file, atomic write, size cap, cross-origin refused). The only other writable HTTP surface is the folder registry (`POST /api/roots/add|remove` → user settings; validate absolute paths and `PROGRESS.md` presence, refuse cross-origin writes). `--new-project` and `--set-default-root` are CLI-only — never add another HTTP endpoint that writes trackers, projects or settings.
 3. Re-parse from disk on every request. Never cache counts — the app's point is live tracker truth.
 4. Display copy uses plain words, not protocol jargon: "in progress", never "wip" (see `LABEL` in `app.js`). Protocol marks (`[ ] [~] [x] [-]`) stay as data keys and task marks.
 5. A change is not landed until the server restarted and the browser shows it — the running process serves stale code, and JS errors fail silently.

@@ -38,7 +38,7 @@ The first command registers this repository as a marketplace named `perseon-clau
 
 | Plugin | What it does | Docs |
 |---|---|---|
-| [Project Tracker](plugins/project-tracker/) | A live dashboard for the plain-text `PROGRESS.md` trackers you already keep — tasks, blockers, change logs and decision registers, parsed live from disk on every request. A Claude Code plugin too: the tracking protocol and app-operations skills, nine slash commands, five project agents with memory, a `VISION.md` scaffold and scheduled autonomous project management. | [README](plugins/project-tracker/README.md) · [Autonomy](plugins/project-tracker/docs/AUTONOMY.md) · [Security](plugins/project-tracker/SECURITY.md) |
+| [Project Tracker](plugins/project-tracker/) | A live dashboard for the plain-text `PROGRESS.md` trackers you already keep — tasks, blockers, change logs and decision registers, parsed live from disk on every request. A Claude Code plugin too: the tracking protocol and app-operations skills, nine slash commands, five project agents with memory, a `VISION.md` scaffold, scheduled autonomous project management, and buttons on each project page to read and edit `VISION.md` and `AUTONOMY.md`. | [README](plugins/project-tracker/README.md) · [Autonomy](plugins/project-tracker/docs/AUTONOMY.md) · [Security](plugins/project-tracker/SECURITY.md) |
 
 ![Project Tracker dashboard (dark)](plugins/project-tracker/screenshots/dashboard-dark.webp)
 

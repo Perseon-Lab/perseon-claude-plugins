@@ -51,8 +51,9 @@ overwritten.
 
 ## HTTP API
 
-All endpoints are read-only JSON except the two registry writes. Cross-origin
-writes are refused; request bodies are capped at 4000 bytes.
+All endpoints are read-only JSON except the two registry writes and the two
+owner-document saves. Cross-origin writes are refused; registry bodies are
+capped at 4000 bytes and document saves at 200 KB.
 
 | Endpoint | Method | Returns |
 |---|---|---|
@@ -60,6 +61,8 @@ writes are refused; request bodies are capped at 4000 bytes.
 | `/api/projects` | GET | `{"projects": [...]}` — every tracked project: slug, title, owner, stage, status date, task counts, blockers, next-task preview, last change. Parsed live on every request; never cached. The change-log summary per project is capped at the last three rows. |
 | `/api/projects/<slug>` | GET | One project in full: sections, tasks, complete change log (newest first), blockers, decisions, README metadata. `404` for an unknown slug. |
 | `/api/projects/<slug>/artifacts` | GET | `{"artifacts": [...]}` — up to 24 output files, newest first (path, size, mtime). |
+| `/api/projects/<slug>/docs/<kind>` | GET | `{"kind", "filename", "exists", "content"}` for `kind` = `vision` (`VISION.md`) or `autonomy` (`AUTONOMY.md`). A missing file returns `exists: false`, empty `content` and a filled `starter` template. |
+| `/api/projects/<slug>/docs/<kind>` | POST | Body `{"content": "..."}`; saves that one document in the project folder (atomic replace; refuses symlinks and directories; 200 KB cap) and returns the saved text. |
 | `/api/roots` | GET | `{"default": str, "saved": [...], "cli": [...]}` — the saved default projects folder, folders linked in the UI, and session-only `--add` roots. |
 | `/api/roots/add` | POST | Body `{"path": "/absolute/folder"}`. The folder must exist and contain a `PROGRESS.md` itself or in a direct subfolder. Adds to `extra_roots` and persists. Returns the updated root lists. |
 | `/api/roots/remove` | POST | Body `{"path": "/absolute/folder"}`. Only folders linked in the app can be removed (never the saved default or `--add` roots, which are not registry state). |
@@ -76,6 +79,8 @@ opaque origin so a previewed file can never call back into the app.
   where every device is trusted (see [SECURITY.md](../SECURITY.md)).
 - Serving is traversal-proof: requested paths must resolve inside the project
   folder or `static/`.
-- The only writable HTTP surface is the folder registry. Trackers, project
-  folders and settings are never written over HTTP — project scaffolding and
-  validation are CLI-only.
+- The writable HTTP surface is the folder registry and the two fixed
+  owner-document routes: only `VISION.md` and `AUTONOMY.md`, as regular files
+  directly in a tracked project folder, symlinks refused, atomic writes, 200 KB
+  cap. `PROGRESS.md`, other project files and settings are never written over
+  HTTP — project scaffolding and validation are CLI-only.

@@ -77,10 +77,14 @@ screenshots/        # webp captures of demo data only; see its README
 
 1. **Zero dependencies.** Python stdlib server, vanilla JS, inline SVG icons.
    No npm, no build step, no frameworks.
-2. **Tracker data is read-only.** The only writable HTTP surface is the folder
-   registry (`POST /api/roots/add|remove` → user settings). `--new-project`,
-   `--set-default-root` and `--validate` are CLI-only — never add an HTTP
-   endpoint that writes trackers, projects or settings.
+2. **Tracker data is read-only.** `PROGRESS.md` and every other project file
+   are never written over HTTP except the two owner documents: `VISION.md`
+   and `AUTONOMY.md`, through `POST /api/projects/<slug>/docs/<kind>` only
+   (fixed file names, tracked project folder, regular file, atomic write,
+   size cap, cross-origin refused). The only other writable HTTP surface is
+   the folder registry (`POST /api/roots/add|remove` → user settings).
+   `--new-project`, `--set-default-root` and `--validate` are CLI-only —
+   never add another HTTP endpoint that writes trackers, projects or settings.
 3. **Parse live, never cache counts.** The app's whole point is that the
    dashboard is exactly what the files say right now.
 4. **Display copy uses plain words** ("in progress", never "wip" — see `LABEL`

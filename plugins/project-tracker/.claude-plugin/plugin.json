@@ -1,7 +1,7 @@
 {
   "name": "project-tracker",
-  "version": "1.4.0",
-  "description": "A live dashboard for the plain-text PROGRESS.md trackers you already keep, plus nine slash commands (status, next, delegate, plan, log, close-phase, digest, new-project, autonomous-project-management), five project agents with memory (researcher, writer, builder, reviewer, tracker-keeper), a project scaffold with VISION.md, scheduled autonomous project management driven by VISION.md and AUTONOMY.md, and optional always-on deployment files. Point it at a folder of projects and get tasks, blockers, change logs and decision registers live from disk.",
+  "version": "1.5.0",
+  "description": "A live dashboard for the plain-text PROGRESS.md trackers you already keep, plus nine slash commands (status, next, delegate, plan, log, close-phase, digest, new-project, autonomous-project-management), five project agents with memory (researcher, writer, builder, reviewer, tracker-keeper), a project scaffold with VISION.md, scheduled autonomous project management driven by VISION.md and AUTONOMY.md, buttons on each project page to read and edit both owner documents, and optional always-on deployment files. Point it at a folder of projects and get tasks, blockers, change logs and decision registers live from disk.",
   "author": {
     "name": "Perseon Labs",
     "url": "https://perseon.ai"

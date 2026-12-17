@@ -24,6 +24,10 @@ never commits, pushes, deploys, publishes, sends anything, spends money or
 changes an account. Anything in that list becomes a blocker with a named
 owner.
 
+The owner can read and edit both owner files from the dashboard: on a project
+page the eye button in the header opens `VISION.md` and the sliders button
+opens `AUTONOMY.md`. A save writes the same file the next run reads.
+
 `--new-project` writes `VISION.md` into every new project. Pass
 `--vision "one sentence"` to seed the End goal, then refine the rest with the
 owner.

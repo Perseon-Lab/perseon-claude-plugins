@@ -13,7 +13,8 @@ Project Tracker parses those files live from disk on every request and renders
 them as a fast web dashboard. There is no database, no sync, no import step
 and no build. When you save the file, the dashboard already shows it.
 
-The files stay yours. The app is a viewer, not a store.
+The files stay yours. The app reads every tracker live and edits nothing but the
+two owner documents — `VISION.md` and `AUTONOMY.md` — when you ask it to.
 
 ## First run
 
@@ -44,6 +45,11 @@ fictional sample projects and touches nothing of yours.
   register from `planning/decisions.md`, and an artifacts gallery of output
   files from the project's `production/`, `exports/`, `manuscript/` folders
   and project root.
+- **Document buttons** — in the project header, an eye icon opens `VISION.md`
+  and a sliders icon opens `AUTONOMY.md`. Read either one in a formatted view
+  and press **Edit** to change it in place (Save writes the same file the
+  dashboard and autonomy runs read). A project without the file offers
+  **Create from template**.
 - Dark theme by default with a light toggle; both panels collapse. Choices
   persist in your browser's local storage.
 
