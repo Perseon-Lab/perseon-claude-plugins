@@ -1,7 +1,7 @@
 ---
 name: project-tracker-operations
-description: "Use when working on the project tracker app in this repository (serve.py, static/, tests/, docs/, folder registry), when reading or updating PROGRESS.md trackers through the app, when scaffolding new projects (--new-project), when setting or changing the projects folder (--set-default-root), when validating trackers (--validate), or when doing tracker browser QA."
-version: 1.3.0
+description: "Use when working on the project tracker app in this repository (serve.py, static/, tests/, docs/, folder registry), when reading or updating PROGRESS.md trackers through the app, when viewing or editing VISION.md and AUTONOMY.md from the project page, when scaffolding new projects (--new-project), when setting or changing the projects folder (--set-default-root), when validating trackers (--validate), or when doing tracker browser QA."
+version: 1.4.0
 author: Perseon Labs
 license: MIT
 tags:
@@ -13,7 +13,7 @@ tags:
 
 # Project Tracker App
 
-A live `PROGRESS.md` progress viewer, shipped as a Claude Code plugin. It parses every project's tracker straight from disk on every request and serves a small web app: projects, tasks, blockers, change logs, decision registers and artifact previews. `serve.py` is the stdlib server and parser in one file; `static/` is vanilla JS/CSS with no build step; `template/` is the project scaffold. Full user docs live in `docs/` (GUIDE, REFERENCE, TRACKER-FORMAT, SCAFFOLDING, PLUGIN); the coding-agent guide is `AGENTS.md`. For the project-side tracking protocol (scaffold, logging, phase close), see the `project-tracking-protocol` skill in this plugin — that skill owns the process; this skill covers the app.
+A live `PROGRESS.md` progress viewer, shipped as a Claude Code plugin. It parses every project's tracker straight from disk on every request and serves a small web app: projects, tasks, blockers, change logs, decision registers and artifact previews. `serve.py` is the stdlib server and parser in one file; `static/` is vanilla JS/CSS with no build step; `template/` is the project scaffold. Full user docs live in `docs/` (GUIDE, REFERENCE, TRACKER-FORMAT, SCAFFOLDING, PLUGIN, AUTONOMY, ALWAYS-ON); the coding-agent guide is `AGENTS.md`. For the project-side tracking protocol (scaffold, logging, phase close), see the `project-tracking-protocol` skill in this plugin — that skill owns the process; this skill covers the app.
 
 ## First run on one machine (do this before anything else)
 
@@ -34,6 +34,7 @@ For a one-off session (demo, QA, screenshots) use `--root DIR` instead — it se
 3. Re-parse from disk on every request. Never cache counts — the app's point is live tracker truth.
 4. Display copy uses plain words, not protocol jargon: "in progress", never "wip" (see `LABEL` in `app.js`). Protocol marks (`[ ] [~] [x] [-]`) stay as data keys and task marks.
 5. A change is not landed until the server restarted and the browser shows it — the running process serves stale code, and JS errors fail silently.
+6. New project folders come from `template/` via `--new-project` (CLI only); the HTTP write surface stays the folder registry plus the two owner-document routes, and nothing more.
 
 ## Run, restart, verify
 
@@ -75,8 +76,25 @@ Project pages list output files (up to 24, newest first) from `production/`, `ex
 - Theming: dark theme by default with a light remap on `html.theme-light`; the sun/moon toggle persists in localStorage. Reuse existing token names when adding styles.
 - Both panels collapse independently, persisted in localStorage (`tracker.nav`, `tracker.rail`); nav state applies pre-paint to avoid a flash. Icon-only buttons carry titles and aria-labels.
 
+## Owner documents — VISION.md and AUTONOMY.md
+
+Each project page carries two icon buttons in its header, before the Tasks / Artifacts toggle: an eye for `VISION.md` and sliders for `AUTONOMY.md` (`#doc-vision`, `#doc-autonomy`, each with `title` and `aria-label`). They open a dialog that shows the file as formatted markdown and edits it in place: **Edit** → textarea → **Save** (Ctrl/Cmd+Enter also saves), **Cancel**, close, Esc. A project without the file says so and offers **Create from template** — `VISION.md` from the scaffold template, `AUTONOMY.md` from the autonomy skill's config template (level `report`, shadow date one week out).
+
+- `GET /api/projects/<slug>/docs/<kind>` — `kind` is `vision` or `autonomy`; returns `{kind, filename, exists, content}`, and when the file is missing `exists: false` with a filled `starter` template.
+- `POST /api/projects/<slug>/docs/<kind>` — body `{content}`; writes that one file atomically in the project folder (appends a trailing newline if missing) and returns the saved text. Fixed filenames only, working on a regular file directly in a tracked project folder; symlinks and directories are refused; 200 KB cap; cross-origin refused; unknown project or any other kind is 404.
+- `PROGRESS.md` and every other file stay read-only over HTTP — never widen these two routes into a generic file editor.
+- Read view rendering: parse block structure (headings, blockquotes, lists, rules) on the raw text, then escape each text chunk before adding bold/code tags. Escaping the whole text first turns `>` into `&gt;` so blockquote lines never match; raw HTML in a file must never reach the DOM.
+- UI pitfalls: an author `display` rule beats the `hidden` attribute (add `[hidden]{display:none!important}` and assert `getComputedStyle(el).display`); a `<dialog>`'s `close` event fires asynchronously (guard its listener so a close-then-reopen is not cleared); the detail hero only wraps its actions below ~900px once the title block takes a full row.
+
+## Autonomous project management (bundled skill)
+
+The `autonomous-project-management` skill (user-invoked only; modes `setup`, `run`, `status`) lets a scheduler run one unattended pass for a project. A run reads the project's `VISION.md`, its `AUTONOMY.md` permission slip (copied from the skill's `assets/AUTONOMY.md`: level, budget, allowed agents, check commands, write scope, owner gates) and the live tracker. Levels: `report` (run log only) → `prepare` (agent work, proposed tracker changes) → `execute` (claims one task, delegates, applies evidence-backed tracker updates, validates); owner-gated actions always become blockers. It writes `work-logs/YYYY-MM-DD-HHMM-autonomy.md` and never edits `VISION.md`, `AUTONOMY.md`, `decisions.md` or the README. See `docs/AUTONOMY.md`.
+
 ## Browser QA
 
 - Probe page state with promise-free expressions — top-level `await` is unavailable in one-shot page evaluation.
 - Navigating to the URL the tab is already on can skip navigation and `hashchange`, leaving the old view rendered — force a reload or click a sidebar link.
 - After CSS/JS edits, assert the change with `getComputedStyle` values, not screenshots alone.
+- A reused QA tab can sit on `about:blank` between calls — check `location.href` first and reopen before diagnosing the app.
+- Assert layout at a real desktop viewport (~1440×900) and again at a phone width; a small default harness window sits under the app's mobile breakpoint and lies about width and stacking.
+- Keep a dialog's open → edit → save → close sequence in one browser call; test saves only on a scratch copy of `demo/`, never on live project folders.
