@@ -14,9 +14,10 @@ them with the tools an agent already has.
 | `skills/project-tracking-protocol/` | The tracking-process skill: first-run onboarding (asks where your projects live, saves it), the daily loop, scaffolding, logging rules and phase-close duties. |
 | `skills/project-tracker-operations/` | The app-operations skill: golden rules, run/restart/verify, the parse contract, the registry, artifacts, theming and browser QA. |
 | `skills/task-handoff/` | The contract between your session and the agents: the brief it sends, the handoff block every agent returns, and how a handoff is applied to `PROGRESS.md`. Loaded by Claude and the agents, not typed. |
-| `skills/<command>/` | The eight slash commands below. |
+| `skills/<command>/` | The other eight slash commands below. |
+| `skills/autonomous-project-management/` | The ninth: `setup`/`run`/`status` autonomous management, with its `AUTONOMY.md` config template under `assets/`. |
 | `agents/` | The five project agents below. |
-| `template/` | The project scaffold used by `--new-project` and by manual copies. |
+| `template/` | The project scaffold used by `--new-project` and by manual copies, including the owner-authored `VISION.md` end-goal file. |
 | `serve.py`, `static/`, `tests/` | The app itself. |
 | `.claude-plugin/plugin.json` | The plugin manifest, with the listing icon. |
 | `deploy/` | Always-on deployment artifacts (systemd, Docker); see `docs/ALWAYS-ON.md`. |
@@ -37,9 +38,12 @@ All are namespaced as `/project-tracker:<name>`. They read trackers through
 | `log <what was done> [project]` | One canonical timed change-log entry | yes |
 | `close-phase [project] [phase]` | The phase-close checklist, ending with a clean `--validate` | yes |
 | `new-project <slug> [name]` | Scaffolds a project and fills its placeholders with you | yes |
+| `autonomous-project-management <setup \| run \| status> [project]` | The unattended orchestrator: `setup` writes `AUTONOMY.md`, `run` is one pass a scheduler can call, `status` is read-only | yes — only at `execute` level |
 
 Commands that write trackers only run when you type them; Claude can run the
 read-only ones on its own when you ask "what's blocked?".
+`autonomous-project-management` is typed by you or called by a scheduler —
+Claude never starts it on its own.
 
 ## Project agents
 
@@ -80,6 +84,25 @@ with the project's slug, so one memory serves several tracked projects.
   added to `.gitignore` to keep it private.
 - Agent memory is part of Claude Code's auto memory: with auto memory turned
   off, the agents run without it.
+
+## Autonomous project management
+
+`autonomous-project-management` turns a tracked project into one an unattended
+agent can keep moving. Three files decide everything:
+
+- `VISION.md` — the owner's end goal: what finished looks like, success
+  measures, out of scope. Written by the owner; `--new-project --vision`
+  seeds it.
+- `AUTONOMY.md` — the permission slip: level, budget, allowed agents, checks,
+  write scope. Written by `setup`, edited by the owner.
+- `PROGRESS.md` — the work, which a run updates only at `execute` level.
+
+A run picks the one best next move from the live tracker, does it through the
+project agents above and leaves a run log in `work-logs/`. It is
+scheduler-agnostic — the same `run` invocation works from a Claude Code
+Desktop scheduled task, host cron, a systemd timer or a cloud scheduled task.
+New setups start at `report` level, which changes nothing but the run log.
+Full reference and scheduler recipes: [AUTONOMY.md](AUTONOMY.md).
 
 ## Loading it
 

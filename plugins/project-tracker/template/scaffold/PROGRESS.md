@@ -6,7 +6,7 @@
 
 ## Phase 1 — <phase name> (kanban {{KANBAN_ID}})
 
-- [ ] Read `AGENTS.md`, `README.md` and `planning/decisions.md`; confirm scope with {{OWNER}} — <who>, {{CREATED_DATE}}.
+- [ ] Read `VISION.md`, `AGENTS.md`, `README.md` and `planning/decisions.md`; confirm scope with {{OWNER}} — <who>, {{CREATED_DATE}}.
 - [ ] <First real task, stated so that "done" is checkable.>
 - [ ] <Second real task.>
 

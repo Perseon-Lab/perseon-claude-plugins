@@ -39,8 +39,9 @@ without one plain sentence saying what it does.
    (`python3 serve.py --validate <folder>`) any time.
 
 If the port is taken, `serve.py` fails to bind: report the port and offer
-`--port`. Never delete `roots.json` to "start clean" without asking — it
-holds the user's saved projects folder and linked folders.
+`--port`. Never delete the user settings registry (normally
+`~/.config/project-tracker/roots.json` on Linux) to "start clean" without
+asking — it holds the user's saved projects folder and linked folders.
 
 ---
 
@@ -52,13 +53,14 @@ holds the user's saved projects folder and linked folders.
 serve.py            # everything: HTTP server, parser, protocol lint, scaffold, registry
 static/             # vanilla JS/CSS dashboard (no build step; inline SVG icons)
 tests/              # stdlib unittests: parse contract, registry, scaffold, lint
-template/           # the project scaffold (--new-project copies template/scaffold/)
+template/           # the project scaffold (--new-project copies template/scaffold/, incl. VISION.md)
 demo/               # three fictional projects behind --root demo; must pass --validate
-docs/               # GUIDE, REFERENCE, TRACKER-FORMAT, SCAFFOLDING, PLUGIN, ALWAYS-ON
+docs/               # GUIDE, REFERENCE, TRACKER-FORMAT, SCAFFOLDING, PLUGIN, AUTONOMY, ALWAYS-ON
 deploy/             # always-on artifacts: systemd unit, digest-pinned Dockerfile, compose
 skills/                  # bundled Claude Code skills — project-tracking-protocol (process) +
                          # project-tracker-operations (app ops), sanitised public variants;
-                         # task-handoff (agent contract) + 8 slash commands (status, next, …)
+                         # task-handoff (agent contract) + 9 slash commands (status, next, …,
+                         # autonomous-project-management with its AUTONOMY.md config template)
 agents/                  # five plugin subagents (researcher, writer, builder, reviewer,
                          # tracker-keeper); project memory, never edit PROGRESS.md themselves
 .claude/            # repo-local exposure only (never shipped): .claude/skills/ and
@@ -76,7 +78,7 @@ screenshots/        # webp captures of demo data only; see its README
 1. **Zero dependencies.** Python stdlib server, vanilla JS, inline SVG icons.
    No npm, no build step, no frameworks.
 2. **Tracker data is read-only.** The only writable HTTP surface is the folder
-   registry (`POST /api/roots/add|remove` → `roots.json`). `--new-project`,
+   registry (`POST /api/roots/add|remove` → user settings). `--new-project`,
    `--set-default-root` and `--validate` are CLI-only — never add an HTTP
    endpoint that writes trackers, projects or settings.
 3. **Parse live, never cache counts.** The app's whole point is that the
@@ -122,7 +124,8 @@ against an independent grep of the tracker files on disk.
   design tokens; icon-only buttons carry titles and aria-labels.
 - **Template or scaffold** — the scaffolded tracker must still parse and
   validate clean (`test_scaffold.py` covers this); placeholders are a fixed
-  set, coordinate any change with `docs/SCAFFOLDING.md`.
+  set — now including `{{VISION}}` for the scaffold's `VISION.md` —
+  coordinate any change with `docs/SCAFFOLDING.md`.
 - **Docs and README** — behavior changes update `docs/` and `README.md` in the
   same commit. Sweep new prose against the sanitisation ledger.
 

@@ -33,7 +33,7 @@ The dashboard is now at <http://127.0.0.1:4720>. Logs: `journalctl --user -u pro
 
 After updating the code (`git pull`), restart it: `systemctl --user restart project-tracker`.
 
-Your projects folder and linked folders live in `roots.json` next to `serve.py` (machine state, git-ignored), so restarts keep everything.
+Your projects folder and linked folders live in your user settings (`~/.config/project-tracker/roots.json` on Linux), outside the checkout, so code and plugin-cache updates do not reset them.
 
 ## Option B — Docker
 
@@ -58,7 +58,7 @@ Notes:
 
 - The container mounts your projects folder at `/projects` and serves exactly that root (`--root /projects`), so your real trackers stay on your machine and the image holds no data.
 - The host-side port mapping is `127.0.0.1:4720:4720`, which keeps the dashboard loopback-only on your machine even though the server inside the container binds `0.0.0.0` (it must, to be reachable through the mapping). Change the mapping only after reading the security note below.
-- Linking extra folders with the sidebar **+** writes `roots.json` inside the container, which does not survive a container replacement. On Docker, prefer declaring roots in the compose `command` — `--root` and `--add` are repeatable.
+- Linking extra folders with the sidebar **+** writes the registry inside the container's user settings directory, which does not survive a container replacement. On Docker, prefer declaring roots in the compose `command` — `--root` and `--add` are repeatable.
 - Update: `git pull && docker compose build && docker compose up -d`.
 
 A quick look without mounting anything: `docker run --rm -p 127.0.0.1:4720:4720 project-tracker python3 serve.py --root demo` serves the three fictional demo projects.

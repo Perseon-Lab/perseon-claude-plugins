@@ -43,7 +43,7 @@ It copies the scaffold, fills the placeholders you pass plus today's date, and l
 
 - Add `planning/`, `research/`, `production/`, `review/` only when the project needs them.
 - **No YAML frontmatter** in tracker or docs files (the parser reads plain markdown).
-- **Register the project** when it lives outside the app's saved projects folder: `POST /api/roots/add` with the absolute path (`PROGRESS.md` must exist); the registry persists in `roots.json`. Verify `GET /api/projects` lists it, cross-checked against a grep of the file on disk.
+- **Register the project** when it lives outside the app's saved projects folder: `POST /api/roots/add` with the absolute path (`PROGRESS.md` must exist); the registry persists in platform user settings (outside the plugin cache). Verify `GET /api/projects` lists it, cross-checked against a grep of the file on disk.
 
 ## Logging rules (while working, not afterwards)
 

@@ -62,7 +62,7 @@ Memory: <what was saved to agent memory, or "nothing new">
 - `[-] <plain sentence: what is stuck and who can unblock it>. Details: <refs>. Decision owner: <name>.`: a blocker. Every blocker needs a named owner.
 - `[ ] <new follow-up task, stated so "done" is checkable>`: a follow-up task the work uncovered.
 
-Names for the change log: `Researcher (research)`, `Writer (copy)`, `Builder (coding)`, `Reviewer (review)`, `Tracker-keeper (hygiene)`, and `Claude (coordinator)` for the coordinating session. These names follow the canonical `Name (role)` format.
+Names for the change log: `Researcher (research)`, `Writer (copy)`, `Builder (coding)`, `Reviewer (review)`, `Tracker-keeper (hygiene)`, `Claude (coordinator)` for the coordinating session, and `Autonomy (orchestrator)` for an unattended autonomous run. These names follow the canonical `Name (role)` format.
 
 ## Applying a handoff (coordinator)
 

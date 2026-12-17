@@ -4,7 +4,7 @@ Standard scaffold for new deliverable-oriented projects, bundled with the projec
 
 ## What's here
 
-- `scaffold/` — the project skeleton. Copy this whole folder as the new project root.
+- `scaffold/` — the project skeleton, including the owner's `VISION.md` end-goal file. Copy this whole folder as the new project root.
 - `optional-modules/` — copy individual files in only when the project needs them:
   - `sanitisation-ledger.md` → `planning/` — required as soon as any output is public-bound.
   - `PROJECT-STATUS.md` → project root — required when the project ships releases that must be distinguished from candidate work.
@@ -17,7 +17,8 @@ Preferred — let the app build it. This copies `scaffold/`, fills `{{CREATED_DA
 python3 serve.py --new-project <new-slug> \
   --into <target-root> \
   --name "New Project Name" --owner <owner> \
-  --mission "One sentence of mission." --kanban <task-id>
+  --mission "One sentence of mission." --kanban <task-id> \
+  --vision "What finished looks like, in one sentence."
 ```
 
 `--into` defaults to your saved projects folder (`python3 serve.py --set-default-root DIR` sets it once). Manual fallback (from the app repo root; escape any `/` in replacement text):
@@ -30,16 +31,18 @@ grep -rl '{{' . | xargs sed -i \
   -e 's/{{OWNER}}/<owner>/g' \
   -e 's/{{CREATED_DATE}}/YYYY-MM-DD/g' \
   -e 's/{{ONE_LINE_MISSION}}/One sentence of mission./g' \
-  -e 's/{{KANBAN_ID}}/<kanban-task-id>/g'
+  -e 's/{{KANBAN_ID}}/<kanban-task-id>/g' \
+  -e 's/{{VISION}}/What finished looks like, in one sentence./g'
 ```
 
 Then:
 
 1. Write the real mission into `AGENTS.md` and `README.md`.
-2. Open a task for Phase 1 in your cross-project board and put its id in `PROGRESS.md`.
-3. Replace the placeholder tasks in `PROGRESS.md` Phase 1 with the real opening task set, stated so "done" is checkable; log the instantiation in the change log.
-4. Copy optional modules in if needed, then list them in `AGENTS.md` (Read-first + scaffold map).
-5. If you keep a project registry (e.g. a `projects/README.md`), add the project to it.
+2. Write the End goal in `VISION.md` — what finished looks like; `--vision` seeds it when passed.
+3. Open a task for Phase 1 in your cross-project board and put its id in `PROGRESS.md`.
+4. Replace the placeholder tasks in `PROGRESS.md` Phase 1 with the real opening task set, stated so "done" is checkable; log the instantiation in the change log.
+5. Copy optional modules in if needed, then list them in `AGENTS.md` (Read-first + scaffold map).
+6. If you keep a project registry (e.g. a `projects/README.md`), add the project to it.
 
 ## Conventions the template assumes
 

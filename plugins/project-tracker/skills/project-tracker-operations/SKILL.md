@@ -1,6 +1,6 @@
 ---
 name: project-tracker-operations
-description: "Use when working on the project tracker app in this repository (serve.py, static/, tests/, docs/, roots.json), when reading or updating PROGRESS.md trackers through the app, when scaffolding new projects (--new-project), when setting or changing the projects folder (--set-default-root), when validating trackers (--validate), or when doing tracker browser QA."
+description: "Use when working on the project tracker app in this repository (serve.py, static/, tests/, docs/, folder registry), when reading or updating PROGRESS.md trackers through the app, when scaffolding new projects (--new-project), when setting or changing the projects folder (--set-default-root), when validating trackers (--validate), or when doing tracker browser QA."
 version: 1.3.0
 author: Perseon Labs
 license: MIT
@@ -23,14 +23,14 @@ The app needs to know where projects live. **Ask the user where their main proje
 python3 serve.py --set-default-root /path/to/projects   # created if missing; exits without serving
 ```
 
-The setting is saved in `roots.json` next to `serve.py` (`default_root` key). It applies to every future start and becomes the default `--new-project` target. Change it any time by running the command again. Once the folder is set, verify the scan: start the server, confirm `GET /api/roots` reports the `default`, and check `GET /api/projects` lists what is on disk.
+The setting is saved outside the plugin (`~/.config/project-tracker/roots.json` on Linux; the platform user-settings directory elsewhere) under the `default_root` key. It applies to every future start and becomes the default `--new-project` target. A legacy `roots.json` beside `serve.py` migrates once without being deleted; existing user settings always win. Change it any time by running the command again. Once the folder is set, verify the scan: start the server, confirm `GET /api/roots` reports the `default`, and check `GET /api/projects` lists what is on disk.
 
 For a one-off session (demo, QA, screenshots) use `--root DIR` instead — it serves exactly the given roots and ignores the saved registry, so private folders never render.
 
 ## Golden rules
 
 1. Zero dependencies: Python stdlib server, vanilla JS, inline SVG icons. No npm, no build step, no frameworks.
-2. Tracker data is read-only. The only writable HTTP surface is the folder registry (`POST /api/roots/add|remove` → `roots.json`; validate absolute paths and `PROGRESS.md` presence, refuse cross-origin writes). `--new-project` and `--set-default-root` are CLI-only — never add an HTTP endpoint that writes trackers, projects or settings.
+2. Tracker data is read-only. The only writable HTTP surface is the folder registry (`POST /api/roots/add|remove` → user settings; validate absolute paths and `PROGRESS.md` presence, refuse cross-origin writes). `--new-project` and `--set-default-root` are CLI-only — never add an HTTP endpoint that writes trackers, projects or settings.
 3. Re-parse from disk on every request. Never cache counts — the app's point is live tracker truth.
 4. Display copy uses plain words, not protocol jargon: "in progress", never "wip" (see `LABEL` in `app.js`). Protocol marks (`[ ] [~] [x] [-]`) stay as data keys and task marks.
 5. A change is not landed until the server restarted and the browser shows it — the running process serves stale code, and JS errors fail silently.
@@ -54,7 +54,7 @@ Verify: `curl http://<bound-address>:4720/api/health` (probe the address the ser
 
 ## Registry and scan roots
 
-Scan set: the saved projects folder plus folders linked in the UI or `--add DIR` (session-only). Folders named `_template`, `_archived`, `_backup`, `public`, `.git` and `node_modules` are skipped. `--root DIR` (repeatable) serves exactly the given roots for that session, ignoring the saved registry. The registry persists in `roots.json` and must survive restarts — test persistence by restarting and recounting projects before and after.
+Scan set: the saved projects folder plus folders linked in the UI or `--add DIR` (session-only). Folders named `_template`, `_archived`, `_backup`, `public`, `.git` and `node_modules` are skipped. `--root DIR` (repeatable) serves exactly the given roots for that session, ignoring the saved registry. The registry persists in the platform user-settings directory and must survive restarts — test persistence by restarting and recounting projects before and after.
 
 ## Scaffolding new projects
 

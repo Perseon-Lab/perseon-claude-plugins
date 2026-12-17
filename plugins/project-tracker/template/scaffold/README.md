@@ -16,6 +16,7 @@
 | Path | Contents |
 |---|---|
 | [AGENTS.md](AGENTS.md) | Operating guide: mission, read-first, scaffold map, tracker protocol, boundaries, approval gates |
+| [VISION.md](VISION.md) | The owner's end goal for this project: what finished looks like, success measures, out of scope |
 | [PROGRESS.md](PROGRESS.md) | Single live task tracker — read before working, update while working |
 | [planning/](planning/) | Scope, milestones, outline, decision records (`planning/decisions.md`) |
 | [research/](research/) | Dated research notes; `research/evidence/` holds captured sources and citations |

@@ -26,8 +26,9 @@ python3 serve.py --set-default-root ~/my-projects   # where your projects live (
 python3 serve.py                                     # serves it at http://127.0.0.1:4720
 ```
 
-`--set-default-root` accepts an existing folder or creates one, saves it to
-`roots.json` next to `serve.py`, and exits. Every later start scans it. Take
+`--set-default-root` accepts an existing folder or creates one, saves it in your
+user settings (`~/.config/project-tracker/roots.json` on Linux), and exits.
+Every later start scans it. Take
 the guided tour first if you like: `python3 serve.py --root demo` serves three
 fictional sample projects and touches nothing of yours.
 
@@ -65,12 +66,15 @@ fictional sample projects and touches nothing of yours.
 ## Starting new projects
 
 ```bash
-python3 serve.py --new-project my-next-thing --name "My Next Thing" --owner "A. Rivera"
+python3 serve.py --new-project my-next-thing --name "My Next Thing" --owner "A. Rivera" \
+  --vision "What finished looks like, in one sentence."
 ```
 
 builds a folder from the bundled `template/scaffold/` into your saved projects
 root, fills the placeholders you pass plus today's date, and tells you which
-placeholders are still open. Details in [SCAFFOLDING.md](SCAFFOLDING.md).
+placeholders are still open. The scaffold includes `VISION.md`, the owner's
+end goal — `--vision` seeds its End goal line. Details in
+[SCAFFOLDING.md](SCAFFOLDING.md).
 
 ## Sharing beyond your machine
 
@@ -86,7 +90,8 @@ locally.
 ## Where data lives
 
 - Trackers: your project folders, any layout, owned by whoever edits them.
-- `roots.json` (next to `serve.py`): only the folder registry — the saved
-  default projects folder and folders linked in the UI. It is machine state
-  and git-ignored.
+- `roots.json` in your user settings (`~/.config/project-tracker/roots.json`
+  on Linux): only the folder registry — the saved default projects folder and
+  folders linked in the UI. A legacy file beside `serve.py` migrates once, is
+  retained, and never replaces existing user settings.
 - Nothing else. No cache, no database, no state outside that one file.

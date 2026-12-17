@@ -6,6 +6,7 @@ drift without needing the Claude CLI (the authoritative check is
 from __future__ import annotations
 
 import json
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -33,8 +34,10 @@ SYMLINKS = [REPO / ".claude" / "skills" / name for name in SKILLS]
 # (owner decision 2026-12-11; before that only the two big skills were exposed, to
 # keep bare command names like `status` out of the session). Hub copies exclude
 # .claude/ wholesale — this is repo-local only and never ships to the plugin.
-COMMANDS = ["status", "next", "delegate", "plan", "log", "close-phase", "new-project", "digest"]
-WRITING_COMMANDS = {"delegate", "plan", "log", "close-phase", "new-project"}
+COMMANDS = ["status", "next", "delegate", "plan", "log", "close-phase", "new-project", "digest",
+            "autonomous-project-management"]
+WRITING_COMMANDS = {"delegate", "plan", "log", "close-phase", "new-project",
+                    "autonomous-project-management"}
 AGENTS = ["researcher", "writer", "builder", "reviewer", "tracker-keeper"]
 AGENT_LINKS = [REPO / ".claude" / "agents" / f"{name}.md" for name in AGENTS]
 # Repo-local exposure (.claude/) exists only in the source checkout; the vendored
@@ -105,6 +108,31 @@ class PluginPackageTests(unittest.TestCase):
             user_only = "disable-model-invocation: true" in fm
             self.assertEqual(user_only, name in WRITING_COMMANDS,
                              f"{name}: only commands that write trackers are user-only")
+
+    def test_autonomous_project_management_skill_contract(self):
+        fm = frontmatter(REPO / "skills" / "autonomous-project-management" / "SKILL.md")
+        self.assertIn('argument-hint: "setup | run | status [project slug or folder]"', fm)
+        self.assertIn('Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/tracker.sh" *)', fm)
+        self.assertIn("Bash(date *)", fm, "the unattended pre-approval also covers the date tool")
+        asset = REPO / "skills" / "autonomous-project-management" / "assets" / "AUTONOMY.md"
+        self.assertTrue(asset.is_file(), "the skill must ship assets/AUTONOMY.md")
+        text = asset.read_text(encoding="utf-8")
+        for label in ("Level", "Shadow ends", "Tasks per run", "Run limit", "Runs per day",
+                      "Allowed agents", "Checks", "Write scope", "Owner-gated",
+                      "Follow-up tasks", "New phases"):
+            self.assertIn(label, text, f"assets/AUTONOMY.md is missing the '{label}' label")
+        self.assertTrue((REPO / "docs" / "AUTONOMY.md").is_file(), "docs/AUTONOMY.md must exist")
+
+    def test_tracker_wrapper_serves_report_and_validate(self):
+        wrapper = REPO / "scripts" / "tracker.sh"
+        report = subprocess.run(["bash", str(wrapper), "--report", str(REPO / "demo" / "harbor-website")],
+                                capture_output=True, text=True, check=True)
+        data = json.loads(report.stdout)
+        self.assertEqual(data["projects"][0]["slug"], "harbor-website")
+        self.assertIn("tasks", data["projects"][0])
+        validate = subprocess.run(["bash", str(wrapper), "--validate", str(REPO / "demo")],
+                                  capture_output=True, text=True)
+        self.assertEqual(validate.returncode, 0, validate.stdout + validate.stderr)
 
     def test_handoff_skill_is_agent_facing(self):
         fm = frontmatter(REPO / "skills" / "task-handoff" / "SKILL.md")

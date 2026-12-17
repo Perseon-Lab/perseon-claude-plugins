@@ -10,7 +10,7 @@
     {
       "name": "project-tracker",
       "source": "./plugins/project-tracker",
-      "description": "A live PROGRESS.md progress viewer for coding agents: parses trackers straight from disk and serves a small web app. Ships the tracking-protocol and app-operations skills."
+      "description": "A live PROGRESS.md progress viewer and project-management plugin for Claude Code: parses trackers live from disk, ships the tracking-protocol and app-operations skills, nine slash commands, five project agents with memory, a VISION.md scaffold and scheduled autonomous project management."
     }
   ]
 }

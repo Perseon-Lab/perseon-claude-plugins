@@ -14,18 +14,18 @@ Every mode except serving performs its action and exits.
 |---|---|
 | `--host ADDR` | Bind address. Default `127.0.0.1`, which answers only locally opened pages (Host/Origin checks). Use `0.0.0.0` or a trusted-network address to share; there is no authentication. |
 | `--port N` | Port. Default `4720`. |
-| `--set-default-root DIR` | Save DIR as the saved projects folder in `roots.json` (`default_root`). Created if missing. Exits without serving. |
+| `--set-default-root DIR` | Save DIR as the saved projects folder in the user settings registry (`default_root`). Created if missing. Exits without serving. |
 | `--new-project SLUG` | Build a project folder from the bundled `template/scaffold/` into the target root (see `--into`), fill supplied placeholders plus today's date, report unfilled markers, exit. Refuses an invalid slug or an existing target. |
 | `--into DIR` | Target root for `--new-project`. Default: the saved projects folder (fallback: a sibling `projects/` folder). Created if missing. |
-| `--name N` `--owner W` `--mission T` `--kanban ID` | Values for the scaffold's `{{PROJECT_NAME}}`, `{{OWNER}}`, `{{ONE_LINE_MISSION}}`, `{{KANBAN_ID}}` slots. `{{PROJECT_NAME}}` falls back to the slug; unfilled slots stay as visible markers. |
-| `--validate PATH` | Lint a `PROGRESS.md`, or every tracker in a folder (skip list applies). Prints findings and a summary. Exit `0` clean or info only; `1` on any error or warning. See [TRACKER-FORMAT.md](TRACKER-FORMAT.md) for the rule table. |
+| `--name N` `--owner W` `--mission T` `--kanban ID` `--vision T` | Values for the scaffold's `{{PROJECT_NAME}}`, `{{OWNER}}`, `{{ONE_LINE_MISSION}}`, `{{KANBAN_ID}}`, `{{VISION}}` slots. `{{PROJECT_NAME}}` falls back to the slug; unfilled slots stay as visible markers. `{{VISION}}` seeds the End goal line of the scaffold's `VISION.md`. |
+| `--validate PATH` | Lint a `PROGRESS.md`, or every tracker in a folder (skip list applies). Prints findings and a summary. Two informational findings never fail the exit: `vision-missing` (no `VISION.md`) and `vision-unfilled` (the file exists but its End goal is still a template placeholder). Exit `0` clean or info only; `1` on any error or warning. See [TRACKER-FORMAT.md](TRACKER-FORMAT.md) for the rule table. |
 | `--report [PATH]` | Print the live parse as JSON — `{"projects": [...]}` with each project's summary row plus absolute `path`/`tracker`, every task (`state`, `text`, `section`) and the full change log, newest first. No PATH: every project in the scan roots (honours `--root`/`--add`); PATH: one `PROGRESS.md` or a folder of projects. Read-only; exits. The plugin's commands and agents read trackers through it. |
 | `--root DIR` | Serve exactly these roots this session — no saved default, no linked folders, no machine registry. Repeatable. Use for demos and CI. |
 | `--add DIR` | Extra scan root for this session, on top of the default scan. Repeatable. |
 
 ### Scan set
 
-Serving collects trackers from: the saved projects folder (`roots.json`
+Serving collects trackers from: the saved projects folder (user settings
 `default_root`; fallback: the sibling `projects/` folder), folders linked in
 the UI (persisted as `extra_roots`), and `--add` folders. `--root` replaces
 all of that for the session. A project is any folder containing a
@@ -34,8 +34,13 @@ all of that for the session. A project is any folder containing a
 
 ### State on disk
 
-`roots.json` (next to `serve.py`, git-ignored) is the only state the app
-writes:
+`roots.json` is the only state the app writes. It lives outside the replaceable
+plugin checkout: `~/.config/project-tracker/roots.json` on Linux (or
+`$XDG_CONFIG_HOME/project-tracker/roots.json`), `~/Library/Application Support/project-tracker/roots.json`
+on macOS, and `%APPDATA%\project-tracker\roots.json` on Windows. A legacy
+`roots.json` beside `serve.py` is copied to that location on first run after
+upgrading; the source is retained, and an existing user settings file is never
+overwritten.
 
 ```json
 {

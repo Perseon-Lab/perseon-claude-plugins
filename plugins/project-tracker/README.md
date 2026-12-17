@@ -37,6 +37,8 @@ Project status lives in markdown trackers, which means it is either buried in fi
 
 No database, no sync, no build step. One Python file serves the app; the trackers stay where they are, owned by whoever edits them.
 
+As a Claude Code plugin it ships nine slash commands and five project agents that do tracked work — plus autonomous project management: point a scheduler at a project and each unattended run reads its live tracker, `VISION.md` and `AUTONOMY.md`, then does the one best next move. See [docs/AUTONOMY.md](docs/AUTONOMY.md).
+
 <a id="screenshots"></a>
 
 | Dashboard (dark) | Project detail |
@@ -68,7 +70,7 @@ Open <http://127.0.0.1:4720/>. Then make it yours:
 ```bash
 python3 serve.py --set-default-root ~/my-projects   # set your projects folder once (persisted)
 python3 serve.py                                    # serve it
-python3 serve.py --new-project my-next-thing        # scaffold a new project from the bundled template
+python3 serve.py --new-project my-next-thing        # scaffold a new project (tracker, agent guide, VISION.md)
 python3 serve.py --add ~/side-quest                 # scan extra folders too
 python3 serve.py --host 0.0.0.0                     # serve your tailnet/VPN, see Security
 ```
@@ -81,7 +83,7 @@ Prefer the dashboard as a permanent service — always up after a reboot, no Cla
 
 A project is any folder containing a `PROGRESS.md`. On every request the server:
 
-1. Collects trackers from its scan roots: your saved projects folder (set once with `--set-default-root`, persisted in `roots.json`; falls back to a sibling `projects/` folder), folders you linked in the UI (the same registry), and `--root` / `--add` folders. A `--root` session serves exactly the given roots and ignores the machine's saved registry, so demos and CI runs stay isolated.
+1. Collects trackers from its scan roots: your saved projects folder (set once with `--set-default-root`, persisted in your user settings; falls back to a sibling `projects/` folder), folders you linked in the UI (the same registry), and `--root` / `--add` folders. A `--root` session serves exactly the given roots and ignores the machine's saved registry, so demos and CI runs stay isolated.
 2. Parses each tracker live: task states, blockers, the change log (two formats, see below) and the decision register from `planning/decisions.md`.
 3. Reads owner and stage from the project README's `**Owner:**` / `**Stage:**` lines, and the status date from `PROJECT-STATUS.md` when present.
 
@@ -134,10 +136,11 @@ Serving is traversal-proof and type-restricted. HTML/SVG previews run in a CSP-s
 | Doc | Contents |
 |---|---|
 | [docs/GUIDE.md](docs/GUIDE.md) | The walkthrough: first run, reading the dashboard, the daily loop |
-| [docs/REFERENCE.md](docs/REFERENCE.md) | Every flag, the scan rules, `roots.json`, the HTTP API, security model |
+| [docs/REFERENCE.md](docs/REFERENCE.md) | Every flag, the scan rules, settings location, the HTTP API, security model |
 | [docs/TRACKER-FORMAT.md](docs/TRACKER-FORMAT.md) | The `PROGRESS.md` protocol: task states, change-log formats, validation rules |
 | [docs/SCAFFOLDING.md](docs/SCAFFOLDING.md) | Starting projects: `--new-project`, placeholders, the template layout |
 | [docs/PLUGIN.md](docs/PLUGIN.md) | The Claude Code plugin: skills, slash commands, the five project agents and their memory, how to load it |
+| [docs/AUTONOMY.md](docs/AUTONOMY.md) | Autonomous project management: what a run reads, the three levels, the `AUTONOMY.md` reference, scheduler recipes |
 | [docs/ALWAYS-ON.md](docs/ALWAYS-ON.md) | Running the dashboard as a permanent service: systemd or Docker, with the security defaults |
 
 Coding agents: start with [AGENTS.md](AGENTS.md) — one file for every agent, with setup and contribution rules.
@@ -151,13 +154,13 @@ Coding agents: start with [AGENTS.md](AGENTS.md) — one file for every agent, w
 | `--set-default-root DIR` | Save your projects folder (created if needed) to the registry; scans it on every start; then exits |
 | `--validate PATH` | Lint a `PROGRESS.md`, or every tracker in a folder, against the tracker protocol; exits non-zero on errors or warnings (CI-gated on `demo`) |
 | `--report [PATH]` | Print the live parse (projects, tasks, blockers, full change log) as JSON for every tracked project, or one tracker/folder; read-only, then exits |
-| `--new-project SLUG` | Build a new project folder from the bundled `template/scaffold/`, fill the placeholders given, then exit |
+| `--new-project SLUG` | Build a new project folder from the bundled `template/scaffold/` — tracker, agent guide and owner-authored `VISION.md` — fill the placeholders given, then exit |
 | `--into DIR` | Target root for `--new-project` (default: the saved projects folder) |
-| `--name N` / `--owner W` / `--mission T` / `--kanban ID` | Values for the scaffold's `{{PLACEHOLDER}}` slots (date is always filled) |
+| `--name N` / `--owner W` / `--mission T` / `--kanban ID` / `--vision T` | Values for the scaffold's `{{PLACEHOLDER}}` slots (date is always filled) |
 | `--root DIR` | Serve exactly this root this session; repeatable; disables the saved default and the saved registry |
 | `--add DIR` | Add a scan root to the default scan; repeatable; session-only |
 
-The sidebar **+** button links any absolute folder path permanently. The registry lives in `roots.json` next to `serve.py`; it is machine state and git-ignored.
+The sidebar **+** button links any absolute folder path permanently. The registry lives outside the plugin: `~/.config/project-tracker/roots.json` on Linux (or `$XDG_CONFIG_HOME/project-tracker/roots.json`), `~/Library/Application Support/project-tracker/roots.json` on macOS, and `%APPDATA%\project-tracker\roots.json` on Windows. On first run after upgrading, a legacy `roots.json` beside `serve.py` is copied there without deleting it; an existing user settings file always wins.
 
 ## API
 

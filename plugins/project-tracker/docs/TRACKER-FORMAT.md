@@ -96,6 +96,8 @@ usage errors (missing path) also exit non-zero.
 | warn | `no-tasks` | no tasks at all |
 | info | `legacy-no-time` | date-only entry (parses; new entries carry HH:MM) |
 | info | `no-changelog` | no change-log entries found |
+| info | `vision-missing` | the project has no `VISION.md` (the owner's end goal) |
+| info | `vision-unfilled` | `VISION.md` exists but its End goal is still a template placeholder |
 
 The shipped demo trackers pass, and CI runs `--validate demo` on every push —
 the demo projects always model the current protocol.

@@ -108,6 +108,38 @@ class ValidateCliTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 1)
         self.assertIn("done-no-evidence", proc.stdout)
 
+    def test_missing_vision_is_info_only_and_exits_zero(self):
+        path = write(self.tmp, "novision/PROGRESS.md", CLEAN)
+        findings = serve.lint_tracker(path)
+        self.assertEqual([f["severity"] for f in findings if f["code"] == "vision-missing"],
+                         ["info"])
+        proc = self.run_cli("--validate", str(path))
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("INFO vision-missing", proc.stdout)
+        self.assertIn("1 tracker(s) checked: 0 error(s), 0 warning(s)", proc.stdout)
+
+    def test_unfilled_vision_is_info_only_and_exits_zero(self):
+        path = write(self.tmp, "draft-vision/PROGRESS.md", CLEAN)
+        write(self.tmp, "draft-vision/VISION.md",
+              "# Draft — Vision\n\n> **Owner:** A. Rivera\n\n## End goal\n\n"
+              "<What finished looks like, in the owner's words.>\n")
+        findings = serve.lint_tracker(path)
+        self.assertEqual([f["severity"] for f in findings if f["code"] == "vision-unfilled"],
+                         ["info"])
+        proc = self.run_cli("--validate", str(path))
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("INFO vision-unfilled", proc.stdout)
+        self.assertIn("1 tracker(s) checked: 0 error(s), 0 warning(s)", proc.stdout)
+
+    def test_ready_vision_reports_no_vision_findings(self):
+        path = write(self.tmp, "ready-vision/PROGRESS.md", CLEAN)
+        write(self.tmp, "ready-vision/VISION.md",
+              "# Ready — Vision\n\n> **Owner:** A. Rivera\n\n## End goal\n\n"
+              "A finished tracker the owner trusts without double-checking it.\n")
+        codes = [f["code"] for f in serve.lint_tracker(path)]
+        self.assertNotIn("vision-missing", codes)
+        self.assertNotIn("vision-unfilled", codes)
+
     def test_folder_mode_checks_every_tracker(self):
         write(self.tmp, "roots/good/PROGRESS.md", CLEAN)
         write(self.tmp, "roots/bad/PROGRESS.md", DIRTY)

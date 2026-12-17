@@ -13,7 +13,7 @@ blockers, change logs and decision registers.
                      [--mission T] [--kanban ID]
 
 Scan set: your projects folder — saved once with --set-default-root
-(persisted in roots.json; fallback: the sibling projects/ folder) — plus
+(persisted in your user settings; fallback: the sibling projects/ folder) — plus
 folders linked in the app (the same registry; the UI writes only this
 registry) and --add folders. --root DIR (repeatable) serves exactly the
 given roots for this session — no saved default, no linked folders — e.g.
@@ -35,6 +35,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -54,9 +55,23 @@ SKIP_DIRS = {".git", "_template", "_archived", "_backup", "public", "node_module
 
 CLI_ROOTS: list[Path] = []          # from --add, session-only
 ROOT_OVERRIDE: list[Path] = []      # from --root, session-only
-SAVED_ROOTS: list[Path] = []        # linked from the UI, persisted in roots.json
-SAVED_DEFAULT_ROOT: Path | None = None  # the saved projects folder (roots.json "default_root")
-CONFIG_FILE = APP_DIR / "roots.json"
+SAVED_ROOTS: list[Path] = []        # linked from the UI, persisted in user settings
+SAVED_DEFAULT_ROOT: Path | None = None  # the saved projects folder (settings "default_root")
+
+
+def user_settings_file() -> Path:
+    """Return the platform's durable per-user location for app settings."""
+    if sys.platform == "darwin":
+        base = Path.home() / "Library" / "Application Support"
+    elif os.name == "nt":
+        base = Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming"))
+    else:
+        base = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
+    return base / "project-tracker" / "roots.json"
+
+
+CONFIG_FILE = user_settings_file()
+LEGACY_CONFIG_FILE = APP_DIR / "roots.json"
 LOCAL_ONLY = True
 
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
@@ -253,6 +268,13 @@ def lint_tracker(md: Path) -> list[dict]:
         add("warn", 0, "no-tasks", "no tasks found; an empty task set cannot show progress")
     if not parsed["changelog"]:
         add("info", 0, "no-changelog", "no change-log entries found")
+    state = vision_state(md.parent)
+    if state == "missing":
+        add("info", 0, "vision-missing",
+            "no VISION.md — add the project's end goal so owners and autonomous runs can check the work against it")
+    elif state == "unfilled":
+        add("info", 0, "vision-unfilled",
+            "VISION.md has no finished End goal yet — fill it before relying on autonomy (runs stay report-only until then)")
     return findings
 
 
@@ -317,7 +339,7 @@ def list_artifacts(folder: Path) -> list[dict]:
 
 
 def default_scan_root() -> Path:
-    """The saved projects folder (roots.json) or the fallback sibling projects/ root."""
+    """The saved projects folder (user settings) or fallback sibling projects/ root."""
     return SAVED_DEFAULT_ROOT or DEFAULT_ROOT
 
 
@@ -346,27 +368,46 @@ def collect_roots(roots: list[Path]) -> list[Path]:
 
 def load_saved_roots() -> None:
     global SAVED_ROOTS, SAVED_DEFAULT_ROOT
-    try:
-        data = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
-        SAVED_ROOTS = [Path(p).resolve() for p in data.get("extra_roots", [])]
+
+    def load(path: Path) -> tuple[list[Path], Path | None]:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        roots = [Path(p).resolve() for p in data.get("extra_roots", [])]
         saved_default = data.get("default_root")
-        SAVED_DEFAULT_ROOT = Path(saved_default).resolve() if saved_default else None
+        return roots, Path(saved_default).resolve() if saved_default else None
+
+    # A stable registry always wins: never replace a user's newer settings with
+    # the legacy file left in a replaceable plugin checkout/cache.
+    if CONFIG_FILE.exists():
+        try:
+            SAVED_ROOTS, SAVED_DEFAULT_ROOT = load(CONFIG_FILE)
+        except Exception:
+            SAVED_ROOTS = []
+            SAVED_DEFAULT_ROOT = None
+        return
+    try:
+        SAVED_ROOTS, SAVED_DEFAULT_ROOT = load(LEGACY_CONFIG_FILE)
     except Exception:
         SAVED_ROOTS = []
         SAVED_DEFAULT_ROOT = None
+        return
+    try:
+        save_roots()  # one-way migration; retain the legacy file for safety
+    except OSError:
+        pass  # the current session can still use the legacy registration
 
 
 def save_roots() -> None:
     state: dict = {"extra_roots": sorted(str(p) for p in SAVED_ROOTS)}
     if SAVED_DEFAULT_ROOT:
         state["default_root"] = str(SAVED_DEFAULT_ROOT)
+    CONFIG_FILE.parent.mkdir(parents=True, exist_ok=True)
     CONFIG_FILE.write_text(json.dumps(state, indent=2) + "\n")
 
 
 # ---------- project scaffold (template/scaffold → a new project folder) ----------
 
 def scaffold_project(slug: str, into: Path, name: str = "", owner: str = "",
-                     mission: str = "", kanban: str = "") -> Path:
+                     mission: str = "", kanban: str = "", vision: str = "") -> Path:
     """Copy template/scaffold/ into <into>/<slug> and fill the {{PLACEHOLDER}}
     slots whose values were supplied; {{CREATED_DATE}} is always today. Slots
     left without a value stay as visible markers for the opening session."""
@@ -379,7 +420,8 @@ def scaffold_project(slug: str, into: Path, name: str = "", owner: str = "",
     if target.exists():
         raise ValueError(f"{target} already exists; pick another name or root.")
     fills = {"{{CREATED_DATE}}": date.today().isoformat(), "{{PROJECT_NAME}}": name or slug,
-             "{{OWNER}}": owner, "{{ONE_LINE_MISSION}}": mission, "{{KANBAN_ID}}": kanban}
+             "{{OWNER}}": owner, "{{ONE_LINE_MISSION}}": mission, "{{KANBAN_ID}}": kanban,
+             "{{VISION}}": vision}
     shutil.copytree(SCAFFOLD_DIR, target)
     for md in target.rglob("*.md"):
         text = md.read_text(encoding="utf-8")
@@ -398,6 +440,43 @@ def remaining_markers(folder: Path) -> list[str]:
     for md in folder.rglob("*.md"):
         marks.update(re.findall(r"\{\{[A-Z_]+\}\}", md.read_text(encoding="utf-8")))
     return sorted(marks)
+
+
+PLACEHOLDER_RE = re.compile(r"\{\{[A-Z_]+\}\}")
+
+
+def vision_state(folder: Path) -> str:
+    """Readiness of a project's VISION.md: 'ready', 'unfilled' or 'missing'.
+
+    Ready means the file exists, carries no {{PLACEHOLDER}} marker, and its
+    'End goal' section has at least one line of real text. A template prompt
+    (a line that, after any list marker, starts with '<', and continues until
+    a '>') does not count."""
+    path = folder / "VISION.md"
+    if not path.is_file():
+        return "missing"
+    text = path.read_text(encoding="utf-8", errors="replace")
+    if PLACEHOLDER_RE.search(text):
+        return "unfilled"
+    in_goal = False
+    in_prompt = False
+    for raw in text.splitlines():
+        if raw.startswith("#"):
+            in_goal = bool(re.match(r"^#{2,3}\s+end goal\b", raw.strip(), re.IGNORECASE))
+            in_prompt = False
+            continue
+        if in_goal:
+            line = re.sub(r"^(?:[-*+>]\s+)+", "", raw.strip()).strip()
+            if not line:
+                continue
+            if in_prompt:
+                in_prompt = ">" not in line
+                continue
+            if line.startswith("<"):
+                in_prompt = ">" not in line
+                continue
+            return "ready"
+    return "unfilled"
 
 
 # ---------- data shaping ----------
@@ -712,6 +791,8 @@ def main() -> None:
     ap.add_argument("--owner", default="", metavar="WHO", help="owner ({{OWNER}})")
     ap.add_argument("--mission", default="", metavar="TEXT", help="one-line mission ({{ONE_LINE_MISSION}})")
     ap.add_argument("--kanban", default="", metavar="ID", help="kanban task id ({{KANBAN_ID}})")
+    ap.add_argument("--vision", default="", metavar="TEXT",
+                    help="end goal for VISION.md ({{VISION}}); refine the rest of the file with the owner")
     args = ap.parse_args()
     CLI_ROOTS = [Path(p).expanduser().resolve() for p in args.add]
     ROOT_OVERRIDE.extend(Path(p).expanduser().resolve() for p in args.root)
@@ -753,7 +834,7 @@ def main() -> None:
         into = Path(args.into).expanduser().resolve() if args.into else default_scan_root()
         try:
             target = scaffold_project(args.new_project, into, name=args.name, owner=args.owner,
-                                      mission=args.mission, kanban=args.kanban)
+                                      mission=args.mission, kanban=args.kanban, vision=args.vision)
         except ValueError as err:
             sys.exit(f"error: {err}")
         print(f"Scaffolded {target} ({sum(1 for p in target.rglob('*') if p.is_file())} files)")

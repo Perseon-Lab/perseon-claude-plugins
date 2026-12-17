@@ -10,15 +10,17 @@
 
 ## Read first
 
-1. `README.md` — status, folder map, boundaries
-2. `PROGRESS.md` — the live tracker; read before working, update while working
-3. `planning/decisions.md` — the decision register: open questions and resolutions
-4. <Add project-specific sources here in priority order.>
+1. `VISION.md` — the owner's end goal and what finished looks like; keep work pointed at it
+2. `README.md` — status, folder map, boundaries
+3. `PROGRESS.md` — the live tracker; read before working, update while working
+4. `planning/decisions.md` — the decision register: open questions and resolutions
+5. <Add project-specific sources here in priority order.>
 
 ## Scaffold map
 
 | Path | Contents |
 |---|---|
+| [VISION.md](VISION.md) | The owner's end goal: what finished looks like, success measures, out of scope |
 | [README.md](README.md) | Status, folder map, boundaries |
 | [PROGRESS.md](PROGRESS.md) | Single live task tracker — read before working, update while working |
 | [planning/](planning/) | Scope, milestones, outline, decision records (`planning/decisions.md`) |

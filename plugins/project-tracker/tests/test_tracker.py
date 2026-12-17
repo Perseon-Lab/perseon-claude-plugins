@@ -347,7 +347,10 @@ class TestProjectRow(TempRootTestCase):
     def test_rel_displays_scan_root_relative_outside_workspace(self):
         md = self.project("aurora-website")
         serve.ROOT_OVERRIDE.append(self.root)
-        self.assertEqual(serve._rel(md.parent), "aurora-website")
+        # Premise: a scan root outside BASE_DIR. Patch BASE_DIR so the test holds
+        # even when TMPDIR sits inside it (e.g. the harness temp dir under $HOME).
+        with mock.patch.object(serve, "BASE_DIR", Path("/__no_such_base__/nested")):
+            self.assertEqual(serve._rel(md.parent), "aurora-website")
 
     def test_root_override_ignores_saved_registry(self):
         self.project("demo-only")
